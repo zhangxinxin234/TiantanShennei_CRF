@@ -3,8 +3,10 @@
 # LLM服务配置
 llm:
   host: "116.115.69.238"
-  port: 7944
-  model: "qwen3-30B-A3B"
+#  port: 7944
+  port: 7945
+#  model: "qwen3-30B-A3B"
+  model: "qwen3-32B"
   temperature: 0.01
   top_p: 0.1
   timeout: 300
@@ -17,8 +19,8 @@ routing:
   
 # 抽取配置
 extraction:
-  temperature: 0.05          # 抽取时使用更低的temperature以保证稳定性
-  max_context_length: 3000   # OCR文本最大长度
+  temperature: 0.01          # 抽取时使用更低的temperature以保证稳定性
+  max_context_length: 4096   # OCR文本最大长度
   
 # 合并配置
 merger:

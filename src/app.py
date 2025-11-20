@@ -375,33 +375,99 @@ def regenerate_crf():
                     success_count = 0
                     fail_count = 0
                     
+                    # 先计算总批次数（用于显示进度）
+                    current_batch_for_count = []
+                    current_length_for_count = 0
+                    total_batches = 0
+                    for vlm_part in combined_vlm_parts:
+                        part_length = len(vlm_part)
+                        separator_length = 2 if current_batch_for_count else 0
+                        new_length = current_length_for_count + separator_length + part_length
+                        if new_length > 4096 and current_batch_for_count:
+                            total_batches += 1
+                            current_batch_for_count = [vlm_part]
+                            current_length_for_count = part_length
+                        else:
+                            current_batch_for_count.append(vlm_part)
+                            current_length_for_count += separator_length + part_length
+                    if current_batch_for_count:
+                        total_batches += 1
+                    
                     # 将 combined_vlm_parts 按 4096 字符限制分组
                     current_batch = []
                     current_length = 0
                     
-                    def process_batch(batch_parts, batch_num):
+                    def process_batch(batch_parts, batch_num, total_batches):
                         """处理单个批次并返回是否成功"""
                         nonlocal category_fields, success_count, fail_count
                         try:
                             batch_vlm_text = "\n\n".join(batch_parts).strip()
-                            logger.debug(f"分类 {cat_label} 批次 {batch_num} 开始提取，VLM文本长度: {len(batch_vlm_text)}")
+                            logger.info(f"分类 {cat_label} 批次 {batch_num}/{total_batches} 开始提取，VLM文本长度: {len(batch_vlm_text)}")
                             
-                            batch_fields = field_extractor.extract_fields(
+                            # 检查批次文本是否为空
+                            if not batch_vlm_text and not combined_ocr_text:
+                                logger.info(f"分类 {cat_label} 批次 {batch_num} 跳过：VLM和OCR文本都为空")
+                                return False
+                            
+                            # 使用 return_status=True 来获取状态信息
+                            extraction_result = field_extractor.extract_fields(
                                 category,
                                 subcategory,
                                 combined_ocr_text,  # OCR文本保持不变
-                                batch_vlm_text
-                            ) or {}
+                                batch_vlm_text,
+                                return_status=True
+                            )
                             
-                            if batch_fields:
-                                temp_merger._merge_dict(category_fields, batch_fields, path=category)
-                                success_count += 1
-                                logger.debug(f"分类 {cat_label} 批次 {batch_num} 提取成功，提取到 {len(batch_fields)} 个字段")
-                                return True
+                            # 检查返回格式
+                            if isinstance(extraction_result, dict) and "status" in extraction_result:
+                                status = extraction_result.get("status")
+                                batch_fields = extraction_result.get("result", {})
+                                
+                                if status == "success" and batch_fields:
+                                    temp_merger._merge_dict(category_fields, batch_fields, path=category)
+                                    success_count += 1
+                                    field_keys = list(batch_fields.keys()) if isinstance(batch_fields, dict) else []
+                                    logger.info(f"分类 {cat_label} 批次 {batch_num} 提取成功，提取到 {len(field_keys)} 个顶级字段")
+                                    validation = extraction_result.get("validation")
+                                    if validation and (validation.get("errors") or validation.get("warnings")):
+                                        logger.warning(f"分类 {cat_label} 批次 {batch_num} 校验发现问题:")
+                                        for error in validation.get("errors", []):
+                                            logger.warning(f"  - 错误: {error}")
+                                        for warning in validation.get("warnings", []):
+                                            logger.warning(f"  - 警告: {warning}")
+                                    return True
+                                elif status == "skipped":
+                                    # 预检查失败，这是正常的过滤行为，不算失败
+                                    logger.info(f"分类 {cat_label} 批次 {batch_num} 跳过：文本中不包含相关信息（正常过滤）")
+                                    return False
+                                elif status == "failed":
+                                    # JSON解析失败或其他提取失败
+                                    fail_count += 1
+                                    logger.warning(f"分类 {cat_label} 批次 {batch_num} 提取失败：JSON解析失败或返回空结果")
+                                    return False
+                                elif status == "error":
+                                    # 异常错误
+                                    fail_count += 1
+                                    logger.error(f"分类 {cat_label} 批次 {batch_num} 提取出错：发生异常")
+                                    return False
+                                else:
+                                    # 未知状态
+                                    fail_count += 1
+                                    logger.warning(f"分类 {cat_label} 批次 {batch_num} 提取失败：未知状态 {status}")
+                                    return False
                             else:
-                                fail_count += 1
-                                logger.warning(f"分类 {cat_label} 批次 {batch_num} 提取失败：返回空结果")
-                                return False
+                                # 兼容旧格式（没有状态信息）
+                                batch_fields = extraction_result if extraction_result else {}
+                                if batch_fields:
+                                    temp_merger._merge_dict(category_fields, batch_fields, path=category)
+                                    success_count += 1
+                                    field_keys = list(batch_fields.keys()) if isinstance(batch_fields, dict) else []
+                                    logger.info(f"分类 {cat_label} 批次 {batch_num} 提取成功，提取到 {len(field_keys)} 个顶级字段")
+                                    return True
+                                else:
+                                    fail_count += 1
+                                    logger.warning(f"分类 {cat_label} 批次 {batch_num} 提取失败：返回空结果")
+                                    return False
                         except Exception as e:
                             fail_count += 1
                             logger.error(f"分类 {cat_label} 批次 {batch_num} 提取出错: {e}", exc_info=True)
@@ -416,7 +482,7 @@ def regenerate_crf():
                         # 如果添加这个部分会超过限制，先处理当前批次
                         if new_length > 4096 and current_batch:
                             batch_count += 1
-                            process_batch(current_batch, batch_count)
+                            process_batch(current_batch, batch_count, total_batches)
                             
                             # 重置批次
                             current_batch = [vlm_part]
@@ -428,7 +494,7 @@ def regenerate_crf():
                     # 处理最后一个批次
                     if current_batch:
                         batch_count += 1
-                        process_batch(current_batch, batch_count)
+                        process_batch(current_batch, batch_count, total_batches)
                     
                     logger.info(f"分类 {cat_label} 分{batch_count}次提取完成，成功: {success_count}，失败: {fail_count}")
                 else:

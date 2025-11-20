@@ -51,6 +51,9 @@ class ResultMerger:
         根据子类信息构建可用于_merge_dict的payload
         """
         if subcategory and subcategory != category:
+            # 如果字段结果已经包含子类名称（LLM按照schema输出）
+            if isinstance(fields, dict) and subcategory in fields:
+                return fields
             return {subcategory: fields}
         return fields
     

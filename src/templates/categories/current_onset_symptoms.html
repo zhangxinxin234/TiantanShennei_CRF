@@ -414,13 +414,25 @@
                 '</span>';
         }
 
+        function isExplicitTrue(value) {
+            if (value === true) return true;
+            if (typeof value === 'string') {
+                const normalized = value.trim().toLowerCase();
+                return normalized === 'true' || normalized === '1' || normalized === '是';
+            }
+            if (typeof value === 'number') {
+                return value === 1;
+            }
+            return false;
+        }
+
         function renderTriggerItem(meta, data = {}) {
             let selected = false;
             let extras = [];
             if (typeof data === 'boolean') {
-                selected = data;
+                selected = data === true;
             } else if (data && typeof data === 'object') {
-                selected = !!data['是否有'];
+                selected = isExplicitTrue(data['是否有']);
                 if (meta.fields) {
                     extras = meta.fields.map(field =>
                         '<span>' + field.label + ' ' + renderBlank(data[field.key], field.width || 100) + '</span>'
