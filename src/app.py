@@ -579,6 +579,7 @@ def regenerate_crf():
 
             # 最终结果
             if all_extractions:
+                logger.info(f"患者 {patient} CRF重新生成完成，处理分类数: {len(all_extractions)}")
                 final_merged = merger.merge_results(all_extractions)
                 merger.save_result(final_merged, patient)
 
@@ -590,6 +591,7 @@ def regenerate_crf():
 
                 # 验证结果
                 validation = merger.validate_result(final_merged)
+                logger.info(f"验证结果 - 已填写分类: {validation['filled_categories']}/{validation['total_categories']}")
 
                 # 发送最终结果
                 yield json.dumps({

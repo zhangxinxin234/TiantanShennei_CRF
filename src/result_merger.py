@@ -84,6 +84,20 @@ class ResultMerger:
             elif isinstance(value, dict) and isinstance(target[key], dict):
                 # 递归合并嵌套字典
                 self._merge_dict(target[key], value, f"{path}.{key}")
+            elif isinstance(value, bool) and isinstance(target[key], bool):
+                if key == "无":
+                    # “无”为 true 代表没有信息，只要有一次明确的 false，就保持 false
+                    if target[key] and not value:
+                        target[key] = False
+                    elif not target[key] and value:
+                        # 已经为 false，保持 false
+                        continue
+                    else:
+                        target[key] = value
+                else:
+                    # 普通布尔字段：只要出现 true 就保持 true
+                    if value:
+                        target[key] = True
             elif isinstance(value, list) and isinstance(target[key], list):
                 # 合并列表（去重）
                 for item in value:
