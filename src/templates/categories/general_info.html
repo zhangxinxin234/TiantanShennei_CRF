@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一般信息 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .info-form {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .form-section {
+            margin-bottom: 30px;
+        }
+
+        .field-line {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .field-label {
+            min-width: 120px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 120px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .contact-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+        }
+
+        .contact-card {
+            border: 1px solid #dfe6ef;
+            border-radius: 6px;
+            padding: 12px 16px;
+            min-height: 120px;
+            background-color: #f8fbff;
+        }
+
+        .contact-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #1d72b8;
+        }
+
+        .contact-line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .contact-label {
+            color: #555;
+            min-width: 60px;
+        }
+
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">一般信息</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const contentEl = document.getElementById('category-content');
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            contentEl.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '一般信息',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderGeneralInfo(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 120) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function renderContactCard(title, fields) {
+            return '<div class="contact-card">' +
+                '<div class="contact-title">' + title + '</div>' +
+                fields.join('') +
+                '</div>';
+        }
+
+        function renderGeneralInfo(content) {
+            if (!content || Object.keys(content).length === 0) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            const contact = content['联系方式'] || {};
+            const home = contact['宅电'] || {};
+            const phone1 = contact['手机1'] || {};
+            const phone2 = contact['手机2'] || {};
+
+            const homeCard = renderContactCard('宅电', [
+                '<div class="contact-line"><span class="contact-label">区号</span>' + renderBlank(home['区号'], 60) + '</div>',
+                '<div class="contact-line"><span class="contact-label">号码</span>' + renderBlank(home['号码'], 120) + '</div>'
+            ]);
+
+            const mobileCard = (title, data) => renderContactCard(title, [
+                '<div class="contact-line"><span class="contact-label">号码</span>' + renderBlank(data['号码'], 140) + '</div>',
+                '<div class="contact-line"><span class="contact-label">关系</span>' + renderBlank(data['关系'], 140) + '</div>'
+            ]);
+
+            const html = '<div class="info-form">' +
+                '<div class="form-section">' +
+                '<div class="section-title">基本信息</div>' +
+                '<div class="field-line"><span class="field-label">住院号：</span>' + renderBlank(content['住院号']) + '</div>' +
+                '<div class="field-line"><span class="field-label">门诊号：</span>' + renderBlank(content['门诊号']) + '</div>' +
+                '</div>' +
+                '<div class="form-section">' +
+                '<div class="section-title">联系方式</div>' +
+                '<div class="contact-grid">' +
+                homeCard +
+                mobileCard('手机1', phone1) +
+                mobileCard('手机2', phone2) +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            contentEl.innerHTML = html;
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '一般信息') {
+                if (event.data.data) {
+                    renderGeneralInfo(event.data.data);
+                } else if (event.data.html) {
+                    contentEl.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

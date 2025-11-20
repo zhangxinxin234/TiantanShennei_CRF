@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>辅助检查 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+        
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+        
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .category-content {
+            min-height: 200px;
+        }
+        
+        .section {
+            margin-bottom: 32px;
+        }
+        
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+        
+        .subsection-title {
+            font-weight: 600;
+            margin: 4px 0 8px;
+        }
+        
+        .lab-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #222;
+            margin-bottom: 16px;
+        }
+        
+        .lab-table td,
+        .lab-table th {
+            border: 1px solid #222;
+            padding: 10px 12px;
+            text-align: left;
+            vertical-align: middle;
+        }
+        
+        .label-cell {
+            font-weight: 600;
+            width: 160px;
+        }
+        
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .circle.selected::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+        
+        .flag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+            font-size: 15px;
+        }
+        
+        .flag.flag-selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+        
+        .blank {
+            display: inline-flex;
+            min-width: 100px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+            margin: 0 4px;
+        }
+        
+        .value-selected .blank {
+            border-bottom-color: #1d72b8;
+        }
+        
+        .info-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-right: 12px;
+        }
+        
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">辅助检查</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+        
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        
+        if (patient) {
+            document.getElementById('patient-info').textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            document.getElementById('category-content').innerHTML = 
+                '<div class="no-data">请选择患者</div>';
+        }
+        
+        function loadCategoryData() {
+            const contentEl = document.getElementById('category-content');
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '辅助检查',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderAuxiliary(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+        
+        function escapeHtml(value) {
+            if (value === undefined || value === null) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+        
+        function renderBlank(value, width = 100) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width:' + width + 'px;">' + display + '</span>';
+        }
+        
+        function renderFlag(label, selected) {
+            const cls = selected ? 'flag flag-selected' : 'flag';
+            return '<span class="' + cls + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+        
+        function renderFlagGroup(obj = {}, exclude = []) {
+            return Object.entries(obj)
+                .filter(([key]) => !exclude.includes(key) && typeof obj[key] === 'boolean')
+                .map(([key, value]) => renderFlag(key, value))
+                .join('');
+        }
+        
+        function renderDateBlanks(value) {
+            if (!hasValue(value)) {
+                return renderBlank('', 50) + '年 ' + renderBlank('', 30) + '月 ' + renderBlank('', 30) + '日';
+            }
+            const parts = String(value).split(/[-/\.]/);
+            return renderBlank(parts[0] || '', 50) + '年 ' +
+                renderBlank(parts[1] || '', 30) + '月 ' +
+                renderBlank(parts[2] || '', 30) + '日';
+        }
+        
+        function renderSection(title, content) {
+            if (!content) return '';
+            return '<div class="section">' +
+                '<div class="section-header">' + title + '</div>' +
+                content +
+                '</div>';
+        }
+        
+        function createTable(rows) {
+            if (!rows.length) return '';
+            return '<table class="lab-table">' + rows.join('') + '</table>';
+        }
+        
+        function makeRow(label, content) {
+            return '<tr><td class="label-cell">' + label + '</td><td colspan="5">' + content + '</td></tr>';
+        }
+        
+        function renderMRIEntry(label, data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('检查日期', renderDateBlanks(data['检查日期'])));
+            const mriNo = data['MRI号'] || {};
+            rows.push(makeRow('MRI号/地点',
+                '<div>本院(MRI号)：' + renderBlank(mriNo['本院(MRI号)'], 160) + '</div>' +
+                '<div>' + renderFlag('外院', mriNo['外院']) + '</div>'
+            ));
+            const sequences = data['MRI序列'] || {};
+            rows.push(makeRow('MRI序列', renderFlagGroup(sequences)));
+            const abnormal = data['是否有异常'] || {};
+            rows.push(makeRow('是否有异常', renderFlag('有', abnormal['有']) + renderFlag('无', abnormal['无'])));
+            const lesions = data['病灶位置'] || {};
+            rows.push(makeRow('病灶位置',
+                renderFlagGroup(lesions, ['其他']) +
+                (hasValue(lesions['其他']) ? '<span class="info-text">其他：' + renderBlank(lesions['其他'], 220) + '</span>' : '')
+            ));
+            const enhance = data['是否有强化'] || {};
+            rows.push(makeRow('是否有强化', renderFlag('无强化', enhance['无强化']) + renderFlag('有强化', enhance['有强化'])));
+            return '<div class="subsection-title">' + label + '</div>' + createTable(rows);
+        }
+        
+        function renderEEGEntry(label, data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('检查日期', renderDateBlanks(data['检查日期'])));
+            rows.push(makeRow('完成地点', renderFlagGroup(data['完成地点'] || {})));
+            const result = data['结果'] || {};
+            rows.push(makeRow('结果',
+                renderFlagGroup(result, ['其他']) +
+                (hasValue(result['其他']) ? '<span class="info-text">其他：' + renderBlank(result['其他'], 220) + '</span>' : '')
+            ));
+            return '<div class="subsection-title">' + label + '</div>' + createTable(rows);
+        }
+        
+        function renderPetEntry(label, data = {}, isMR = false) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('检查日期', renderDateBlanks(data['检查日期'])));
+            const place = data[isMR ? '检查地点' : '检查地点'] || {};
+            rows.push(makeRow('检查地点',
+                '<div>本院：' + renderBlank(place['本院(PET编号)'], 180) + '</div>' +
+                '<div>外院：' + renderBlank(place['外院(医院名称)'], 180) + '</div>'
+            ));
+            const parts = data[isMR ? '结果部位' : '检查部位'] || {};
+            rows.push(makeRow(isMR ? '结果部位' : '检查部位', renderFlagGroup(parts)));
+            const result = data['检查结果'] || {};
+            rows.push(makeRow('检查结果',
+                renderFlag('正常', result['正常']) +
+                renderFlag('异常', hasValue(result['异常(描述)'])) +
+                (hasValue(result['异常(描述)']) ? '<div style="margin-top:6px;">描述：' + renderBlank(result['异常(描述)'], 400) + '</div>' : '')
+            ));
+            return '<div class="subsection-title">' + label + '</div>' + createTable(rows);
+        }
+        
+        function renderCtEntry(label, data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('检查日期', renderDateBlanks(data['检查日期'])));
+            rows.push(makeRow('完成地点', renderFlagGroup(data['完成地点'] || {})));
+            return '<div class="subsection-title">' + label + '</div>' + createTable(rows);
+        }
+        
+        function renderSimpleExam(label, data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('检查日期', renderDateBlanks(data['检查日期'])));
+            rows.push(makeRow('完成地点', renderFlagGroup(data['完成地点'] || {})));
+            return '<div class="subsection-title">' + label + '</div>' + createTable(rows);
+        }
+        
+        function renderTumorScreening(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            return createTable([
+                makeRow('肿瘤筛查阳性发现',
+                    renderFlag('无', data['无']) +
+                    renderFlag('有', hasValue(data['有(结果)'])) +
+                    (hasValue(data['有(结果)']) ? '<span class="info-text">结果：' + renderBlank(data['有(结果)'], 300) + '</span>' : '')
+                )
+            ]);
+        }
+        
+        function renderBiopsy(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('手术日期', renderDateBlanks(data['手术日期'])));
+            const place = data['地点'] || {};
+            rows.push(makeRow('地点',
+                '<div>本院(病理号)：' + renderBlank(place['本院(病理号)'], 200) + '</div>' +
+                '<div>外院：' + renderBlank(place['外院(医院名称)'], 200) + '</div>'
+            ));
+            const site = data['部位'] || {};
+            rows.push(makeRow('部位',
+                renderFlag('头部', site['头部']) +
+                '<span class="info-text">其他：' + renderBlank(site['其他'], 200) + '</span>'
+            ));
+            rows.push(makeRow('病理描述', renderBlank(data['病理描述'], 400)));
+            return createTable(rows);
+        }
+        
+        function renderAuxiliary(content) {
+            const aux = content['辅助检查'] || content || {};
+            const sections = [];
+            
+            const mri = aux['治疗前头MRI'] || {};
+            let mriHtml = '';
+            if (Object.keys(mri).length) {
+                mriHtml += renderMRIEntry('当前记录', mri);
+                if (mri['治疗前头MRI']) {
+                    mriHtml += renderMRIEntry('既往记录', mri['治疗前头MRI']);
+                }
+                sections.push(renderSection('治疗前头MRI', mriHtml));
+            }
+            
+            const eeg = aux['脑电图'] || {};
+            let eegHtml = '';
+            if (Object.keys(eeg).length) {
+                eegHtml += renderEEGEntry('当前记录', eeg);
+                if (eeg['脑电图']) {
+                    eegHtml += renderEEGEntry('既往记录', eeg['脑电图']);
+                }
+                sections.push(renderSection('脑电图', eegHtml));
+            }
+            
+            const petct = aux['PET_CT'] || {};
+            let petctHtml = '';
+            if (Object.keys(petct).length) {
+                petctHtml += renderPetEntry('当前记录', petct);
+                if (petct['PET_CT']) {
+                    petctHtml += renderPetEntry('既往记录', petct['PET_CT']);
+                }
+                sections.push(renderSection('PET-CT', petctHtml));
+            }
+            
+            const chestCT = aux['胸部CT'] || {};
+            let chestHtml = '';
+            if (Object.keys(chestCT).length) {
+                chestHtml += renderCtEntry('当前记录', chestCT);
+                if (chestCT['胸部CT']) {
+                    chestHtml += renderCtEntry('既往记录', chestCT['胸部CT']);
+                }
+                sections.push(renderSection('胸部CT', chestHtml));
+            }
+            
+            const emg = aux['肌电图'] || {};
+            const petmr = aux['PET_MR'] || {};
+            const tumorScreen = aux['肿瘤筛查阳性发现'] || {};
+            const biopsy = aux['活检手术'] || {};
+            
+            if (Object.keys(petmr).length) {
+                sections.push(renderSection('PET-MR', renderPetEntry('记录', petmr, true)));
+            }
+            if (Object.keys(emg).length) {
+                sections.push(renderSection('肌电图', renderSimpleExam('记录', emg)));
+            }
+            if (Object.keys(tumorScreen).length) {
+                sections.push(renderSection('肿瘤筛查阳性发现', renderTumorScreening(tumorScreen)));
+            }
+            if (Object.keys(biopsy).length) {
+                sections.push(renderSection('活检手术', renderBiopsy(biopsy)));
+            }
+            
+            const contentEl = document.getElementById('category-content');
+            if (!sections.length) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+            contentEl.innerHTML = '<div class="aux-form">' + sections.join('') + '</div>';
+        }
+        
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '辅助检查') {
+                if (event.data.data) {
+                    renderAuxiliary(event.data.data);
+                } else if (event.data.html) {
+                    document.getElementById('category-content').innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

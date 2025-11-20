@@ -1,0 +1,54 @@
+# 天坛神内CRF自动抽取系统配置文件
+
+# LLM服务配置
+llm:
+  host: "116.115.69.238"
+  port: 7944
+  model: "qwen3-30B-A3B"
+  temperature: 0.01
+  top_p: 0.1
+  timeout: 300
+  max_retries: 3
+
+# 路由配置
+routing:
+  confidence_threshold: 0.6  # 最低置信度阈值
+  max_classifications: 3     # 每张图片最多返回的分类数
+  
+# 抽取配置
+extraction:
+  temperature: 0.05          # 抽取时使用更低的temperature以保证稳定性
+  max_context_length: 3000   # OCR文本最大长度
+  
+# 合并配置
+merger:
+  conflict_resolution: "first"  # 冲突解决策略: first(保留第一个), latest(最新), manual(手动)
+  
+# 数据路径配置
+paths:
+  base_dir: "."
+  raw_dir: "datasets/raw"
+  ocr_dir: "datasets/ocr"
+  vlm_dir: "datasets/vlm"
+  categorized_dir: "datasets/categorized"
+  results_dir: "datasets/results"
+  schema_file: "datasets/CRF-schema.json"
+
+# 日志配置
+logging:
+  level: "INFO"              # 日志级别: DEBUG, INFO, WARNING, ERROR
+  save_to_file: true         # 是否保存日志到文件
+  log_dir: "logs"            # 日志目录
+  
+# 验证配置
+validation:
+  required_fields:
+    - "一般信息.住院号"
+    - "填表日期及填表人.首次登记日期"
+    - "诊断"
+  
+  warn_empty_categories:
+    - "实验室检查"
+    - "辅助检查"
+    - "治疗"
+

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>目前口服用药情况 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .medication-form {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .form-title {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .history-section {
+            margin-bottom: 32px;
+        }
+
+        .option-line,
+        .detail-line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 8px;
+        }
+
+        .option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 126px;
+        }
+
+        .circle,
+        .square {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .square {
+            border-radius: 2px;
+        }
+
+        .circle.small,
+        .square.small {
+            width: 12px;
+            height: 12px;
+        }
+
+        .option.selected,
+        .checkbox.selected {
+            font-weight: 600;
+            color: #1d72b8;
+        }
+
+        .option.selected .circle {
+            border-color: #1d72b8;
+        }
+
+        .option.selected .circle::after,
+        .checkbox.selected .square::after,
+        .immune-table td.selected .circle::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .checkbox.selected .square::after {
+            border-radius: 1px;
+        }
+
+        .checkbox.selected .square {
+            border-color: #1d72b8;
+        }
+
+        .immune-table td.selected {
+            background-color: rgba(29, 114, 184, 0.06);
+        }
+
+        .immune-table td.selected .cell-label {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 70px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .blank.wide {
+            min-width: 150px;
+        }
+
+        .detail-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .immune-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .immune-table td {
+            border: 1px solid #222;
+            padding: 10px 12px;
+            vertical-align: top;
+            width: 33%;
+        }
+
+        .immune-table .cell-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .date-blank {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px 18px;
+            padding-left: 22px;
+        }
+
+        .checkbox {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 140px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+            font-size: 16px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            .immune-table td {
+                width: 100%;
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">目前口服用药情况</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+        
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const categoryContent = document.getElementById('category-content');
+
+        const immuneDrugItems = [
+            { code: 'a', label: '激素', key: '激素' },
+            { code: 'b', label: '丙球', key: '丙球' },
+            { code: 'c', label: '血浆置换', key: '血浆置换' },
+            { code: 'd', label: '血浆吸附', key: '血浆吸附' },
+            { code: 'e', label: '环磷酰胺', key: '环磷酰胺' },
+            { code: 'f', label: '利妥昔单抗', key: '利妥昔单抗' },
+            { code: 'g', label: '受体单抗', key: '受体单抗' },
+            { code: 'h', label: '唑来膦酸', key: '唑来膦酸' },
+            { code: 'i', label: '甲氨蝶呤', key: '甲氨蝶呤' },
+            { code: 'j', label: '他克莫司', key: '他克莫司' },
+            { code: 'k', label: '奥法木单抗', key: '奥法木单抗' },
+            { code: 'l', label: '硫唑嘌呤', key: '硫唑嘌呤' },
+            { code: 'm', label: '硼替佐米', key: '硼替佐米' },
+            { code: 'n', label: '艾佳英德', key: '艾佳英德' },
+            { code: 'o', label: '其他', key: '其他' }
+        ];
+
+        const antiepilepticOptions = [
+            { code: 'a', label: '卡马西平', key: 'k-卡马西平' },
+            { code: 'b', label: '丙戊酸', key: 'p-丙戊酸' },
+            { code: 'c', label: '苯巴比妥', key: 'c-苯巴比妥' },
+            { code: 'd', label: '苯妥英钠', key: 'd-苯妥英钠' },
+            { code: 'e', label: '氯硝西泮', key: 'e-氯硝西泮' },
+            { code: 'f', label: '加巴喷丁', key: 'f-加巴喷丁' },
+            { code: 'g', label: '左乙拉西坦', key: 'g-左乙拉西坦' },
+            { code: 'h', label: '奥卡西平', key: 'h-奥卡西平' },
+            { code: 'i', label: '托吡酯', key: 'i-托吡酯' },
+            { code: 'j', label: '唑尼沙胺', key: 'j-唑尼沙胺' },
+            { code: 'k', label: '拉考沙胺', key: 'k-拉考沙胺' },
+            { code: 'l', label: '依他卡脲', key: 'l-依他卡脲' },
+            { code: 'm', label: '传统药物治疗（TCM）', key: 'm-传统药物治疗（TCM）' },
+            { code: 'n', label: '其他', key: 'n-其他' },
+            { code: 'o', label: '不详', key: 'o-不详' }
+        ];
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            categoryContent.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            categoryContent.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '目前口服用药情况',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    categoryContent.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderCurrentMedication(data.data);
+                } else if (data.html) {
+                    categoryContent.innerHTML = data.html;
+                } else {
+                    categoryContent.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                categoryContent.innerHTML =
+                    '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 60) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function parseDate(value) {
+            if (!hasValue(value)) {
+                return { year: '', month: '', day: '' };
+            }
+            const parts = String(value).split(/[-/]/);
+            return {
+                year: parts[0] || '',
+                month: parts[1] || '',
+                day: parts[2] || ''
+            };
+        }
+
+        function renderDateBlank(value) {
+            const date = parseDate(value);
+            return '<span class="date-blank">' +
+                renderBlank(date.year, 50) + '年' +
+                renderBlank(date.month, 30) + '月' +
+                renderBlank(date.day, 30) + '日' +
+                '</span>';
+        }
+
+        function renderOption(label, selected) {
+            return '<span class="option ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function renderCheckbox(label, selected) {
+            return '<span class="checkbox ' + (selected ? 'selected' : '') + '">' +
+                '<span class="square small"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function getBoolean(source, path) {
+            if (!source) {
+                return undefined;
+            }
+            let value = source;
+            for (const key of path) {
+                if (value && Object.prototype.hasOwnProperty.call(value, key)) {
+                    value = value[key];
+                } else {
+                    return undefined;
+                }
+            }
+            return typeof value === 'boolean' ? value : undefined;
+        }
+
+        function renderImmuneCell(item, data) {
+            const entry = data[item.key] || {};
+            const selected = entry['是否有'];
+            const dateHtml = renderDateBlank(entry['开始日期']);
+            let extra = '';
+            if (item.key === '其他') {
+                extra = '<span class="detail-text">药物' +
+                    renderBlank(entry['药物名称'], 100) +
+                    '</span>';
+            }
+            return '<td class="' + (selected ? 'selected' : '') + '">' +
+                '<div class="cell-label">' +
+                '<span class="circle small"></span>' +
+                '<span>' + item.code + '. ' + item.label + '</span>' +
+                '</div>' +
+                '<div>' + dateHtml + '</div>' +
+                (extra ? '<div>' + extra + '</div>' : '') +
+                '</td>';
+        }
+
+        function renderImmuneTable(data = {}) {
+            const cells = immuneDrugItems.map(item => renderImmuneCell(item, data));
+            const rows = [];
+            for (let i = 0; i < cells.length; i += 3) {
+                rows.push('<tr>' + cells.slice(i, i + 3).join('') + '</tr>');
+            }
+            return '<table class="immune-table">' + rows.join('') + '</table>';
+        }
+
+        function renderAntiepilepticList(data = {}) {
+            return '<div class="checkbox-group">' +
+                antiepilepticOptions.map(item => {
+                    const selected = !!data[item.key];
+                    return renderCheckbox('' + item.code + '- ' + item.label, selected);
+                }).join('') +
+                '</div>';
+        }
+
+        function renderCurrentMedication(content) {
+            if (!content || Object.keys(content).length === 0) {
+                categoryContent.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            const hasAnyMedication = getBoolean(content, ['是否用药', '是否有']);
+            const anxiety = content['抗焦虑抑郁药物'] || {};
+            const immune = content['自身免疫性疾病用药'] || {};
+            const antiepileptic = content['抗癫痫药物'] || {};
+            const tumor = content['抗肿瘤药物'] || {};
+            const otherMed = content['其他用药'] || '';
+
+            const anxietySelected = anxiety['是否有'] || hasValue(anxiety['具体用药']);
+            const immuneSelected = immuneDrugItems.some(item => (immune[item.key] || {})['是否有']);
+            const epilepsySelected = antiepilepticOptions.some(item => antiepileptic[item.key]);
+            const tumorSelected = ['维持时间(月)', 'PD1', 'PDL1', 'CTLA4', '其他']
+                .some(key => hasValue(tumor[key]));
+            const otherSelected = hasValue(otherMed);
+
+            const htmlParts = [];
+            htmlParts.push('<div class="medication-form">');
+
+            htmlParts.push('<div class="history-section">' +
+                '<div class="option-line">' +
+                renderOption('1-无', hasAnyMedication === false) +
+                '</div>' +
+                '<div class="option-line">' +
+                renderOption('2-抗焦虑抑郁药物：', anxietySelected) +
+                renderBlank(anxiety['具体用药'], 260) +
+                '</div>' +
+                '</div>');
+
+            htmlParts.push('<div class="history-section">' +
+                '<div class="option-line">' +
+                renderOption('3-自身免疫性疾病用药及开始应用日期：', immuneSelected) +
+                '</div>' +
+                renderImmuneTable(immune) +
+                '</div>');
+
+            htmlParts.push('<div class="history-section">' +
+                '<div class="option-line">' +
+                renderOption('4-抗癫痫药物：', epilepsySelected) +
+                '</div>' +
+                renderAntiepilepticList(antiepileptic) +
+                '</div>');
+
+            htmlParts.push('<div class="history-section">' +
+                '<div class="option-line">' +
+                renderOption('5-抗肿瘤药物：', tumorSelected) +
+                '<span class="detail-text">持续时间：' +
+                renderBlank(tumor['维持时间(月)'], 70) +
+                '月，PD1' + renderBlank(tumor['PD1'], 60) +
+                '，PDL1' + renderBlank(tumor['PDL1'], 60) +
+                '，CTLA4' + renderBlank(tumor['CTLA4'], 60) +
+                '，其他' + renderBlank(tumor['其他'], 100) +
+                '</span>' +
+                '</div>' +
+                '</div>');
+
+            htmlParts.push('<div class="history-section">' +
+                '<div class="option-line">' +
+                renderOption('6-其他：', otherSelected) +
+                renderBlank(otherMed, 320) +
+                '</div>' +
+                '</div>');
+
+            htmlParts.push('</div>');
+            categoryContent.innerHTML = htmlParts.join('');
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' &&
+                event.data.category === '目前口服用药情况') {
+                if (event.data.data) {
+                    renderCurrentMedication(event.data.data);
+                } else if (event.data.html) {
+                    categoryContent.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

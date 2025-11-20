@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>既往史 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .history-form {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .history-section {
+            margin-bottom: 32px;
+        }
+
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .section-body {
+            padding-left: 4px;
+        }
+
+        .option-line {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 12px;
+        }
+
+        .option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 150px;
+        }
+
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .option.selected .circle::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .option.selected {
+            font-weight: 600;
+            color: #1d72b8;
+        }
+
+        .option.selected .circle {
+            border-color: #1d72b8;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 80px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .detail-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 28px;
+            margin: 10px 0 4px 0;
+        }
+
+        .detail-item {
+            min-width: 250px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .detail-label {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .detail-line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin: 6px 0;
+        }
+
+        .sub-detail-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+            font-size: 16px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            .detail-item {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">既往史</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const systemicBooleanOptions = [
+            { key: '无', label: '1-无' },
+            { key: '高血压', label: '2-高血压' },
+            { key: '糖尿病', label: '3-糖尿病' },
+            { key: '冠心病', label: '4-冠心病' }
+        ];
+
+        const systemicDetailFields = [
+            { key: '其他神经系统疾病', label: '其他神经系统疾病', width: 200 },
+            { key: '泌尿系统疾病', label: '泌尿系统疾病', width: 200 },
+            { key: '肝脏疾病', label: '肝脏疾病', width: 200 },
+            { key: '消化系统疾病', label: '消化系统疾病', width: 200 },
+            { key: '呼吸系统疾病', label: '呼吸系统疾病', width: 200 },
+            { key: '其他', label: '其他', width: 220 }
+        ];
+
+        const autoimmuneOptions = [
+            { key: '无', label: '1-无' },
+            { key: '重症肌无力', label: '2-重症肌无力' },
+            { key: '格林巴利综合征', label: '3-格林-巴利综合征' },
+            { key: '皮肌炎_多发性肌炎', label: '4-皮肌炎/多发性肌炎' },
+            { key: '干燥综合征', label: '5-干燥综合征' },
+            { key: '类风湿性关节炎', label: '6-类风湿性关节炎' },
+            { key: '白塞病', label: '7-白塞病' },
+            { key: '系统性红斑狼疮', label: '8-系统性红斑狼疮' },
+            { key: 'Graves病', label: '9-Graves病' },
+            { key: '桥本甲状腺炎', label: '10-桥本甲状腺炎' },
+            { key: '黏膜病', label: '11-黏膜病' },
+            { key: '视神经脊髓炎谱系疾病', label: '12-视神经脊髓炎谱系疾病' },
+            { key: 'MOGAD', label: '13-MOGAD' }
+        ];
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const contentEl = document.getElementById('category-content');
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            contentEl.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '既往史',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderPastHistory(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 80) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function renderOption(label, selected) {
+            return '<span class="option ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function renderDetailItem(label, value, width = 200) {
+            return '<div class="detail-item">' +
+                '<span class="detail-label">' + label + '：</span>' +
+                renderBlank(value, width) +
+                '</div>';
+        }
+
+        function renderSystemicSection(data = {}) {
+            const optionsHtml = systemicBooleanOptions
+                .map(opt => renderOption(opt.label, !!data[opt.key]))
+                .join('');
+
+            const detailHtml = systemicDetailFields
+                .map(field => renderDetailItem(field.label, data[field.key], field.width))
+                .join('');
+
+            const virus = data['病毒性脑炎'] || {};
+            const tumor = data['肿瘤史'] || {};
+
+            return '<div class="history-section">' +
+                '<div class="section-header">1. 系统性疾病：</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' + optionsHtml + '</div>' +
+                '<div class="detail-grid">' + detailHtml + '</div>' +
+                '<div class="detail-line">' +
+                '<span class="detail-label">病毒性脑炎：</span>' +
+                '<span class="sub-detail-text">病毒类型' + renderBlank(virus['病毒类型'], 120) + '</span>' +
+                '<span class="sub-detail-text">发病时间' + renderBlank(virus['发病时间'], 120) + '</span>' +
+                '</div>' +
+                '<div class="detail-line">' +
+                '<span class="detail-label">肿瘤史：</span>' +
+                '<span class="sub-detail-text">肿瘤种类' + renderBlank(tumor['肿瘤种类'], 120) + '</span>' +
+                '<span class="sub-detail-text">发病时间' + renderBlank(tumor['发病时间'], 120) + '</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderAutoimmuneSection(data = {}) {
+            const optionsHtml = autoimmuneOptions
+                .map(opt => renderOption(opt.label, !!data[opt.key]))
+                .join('');
+
+            return '<div class="history-section">' +
+                '<div class="section-header">2. 自身免疫性疾病：</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' + optionsHtml + '</div>' +
+                '<div class="detail-line">' +
+                '<span class="detail-label">其他：</span>' +
+                renderBlank(data['其他'], 260) +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderPastHistory(content) {
+            if (!content || Object.keys(content).length === 0) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            contentEl.innerHTML = '<div class="history-form">' +
+                renderSystemicSection(content['系统性疾病']) +
+                renderAutoimmuneSection(content['自身免疫性疾病']) +
+                '</div>';
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '既往史') {
+                if (event.data.data) {
+                    renderPastHistory(event.data.data);
+                } else if (event.data.html) {
+                    contentEl.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

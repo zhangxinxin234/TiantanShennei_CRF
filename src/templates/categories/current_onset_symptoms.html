@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本次发病临床表现 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .clinical-form {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .section {
+            margin-bottom: 32px;
+        }
+
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .option-line,
+        .detail-line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 10px;
+        }
+
+        .option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 140px;
+        }
+
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .circle.selected::after,
+        .option.selected .circle::after,
+        .trigger-item.selected .circle::after,
+        .flag-item.selected .circle::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .option.selected,
+        .trigger-item.selected,
+        .flag-item.selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .option.selected .circle,
+        .trigger-item.selected .circle,
+        .symptom-card.present .circle,
+        .flag-item.selected .circle {
+            border-color: #1d72b8;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 90px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .date-blank {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .trigger-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+        }
+
+        .trigger-item {
+            border: 1px solid #dfe6ef;
+            border-radius: 6px;
+            padding: 12px 16px;
+            min-height: 110px;
+            background-color: #f8fbff;
+        }
+
+        .trigger-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+
+        .trigger-extra {
+            margin-top: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .trigger-extra span {
+            font-size: 14px;
+        }
+
+        .symptom-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 18px;
+        }
+
+        .symptom-card {
+            border: 1px solid #dfe6ef;
+            border-radius: 8px;
+            padding: 14px 18px;
+            min-height: 140px;
+            background-color: #fff;
+        }
+
+        .symptom-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .symptom-name {
+            font-weight: 600;
+        }
+
+        .symptom-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .flag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            margin-top: 8px;
+        }
+
+        .flag-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 14px;
+        }
+
+        .symptom-card.present .symptom-name,
+        .symptom-card.present .symptom-status {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .symptom-first-line.present {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .symptom-meta {
+            margin-top: 6px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .symptom-first-line {
+            margin-top: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">本次发病临床表现</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const contentEl = document.getElementById('category-content');
+
+        const onsetTypes = [
+            { key: '急性_≤1周', label: '急性(≤1周)' },
+            { key: '亚急性_≤3个月', label: '亚急性(≤3个月)' },
+            { key: '慢性_>3个月', label: '慢性(>3个月)' },
+            { key: '不详', label: '不详' }
+        ];
+
+        const triggerMeta = [
+            { key: '感冒', label: '感冒', fields: [
+                { key: '体温', label: '体温(°C)', width: 60 },
+                { key: '发热后多久起病', label: '发热后多久起病', width: 120 }
+            ]},
+            { key: '腹泻', label: '腹泻' },
+            { key: '疫苗接种', label: '疫苗接种' },
+            { key: '特殊治疗(如某药物)', label: '特殊治疗(如某药物)', fields: [
+                { key: '描述', label: '描述', width: 150 }
+            ]},
+            { key: '疲劳', label: '疲劳' },
+            { key: '精神压力', label: '精神压力' },
+            { key: '过敏', label: '过敏' },
+            { key: '妊娠', label: '妊娠', fields: [
+                { key: '妊娠几月', label: '妊娠几月', width: 80 }
+            ]},
+            { key: '产后', label: '产后', fields: [
+                { key: '产后几周', label: '产后几周', width: 80 }
+            ]},
+            { key: '停用药物(如激素/免疫抑制剂)', label: '停用药物', fields: [
+                { key: '描述', label: '描述', width: 150 }
+            ]},
+            { key: '手术', label: '手术', fields: [
+                { key: '描述', label: '描述', width: 150 }
+            ]},
+            { key: '其他', label: '其他', fields: [
+                { key: '描述', label: '描述', width: 150 }
+            ]}
+        ];
+
+        const symptomMeta = [
+            { key: '头痛', label: '头痛', textFields: [{ key: 'VAS评分', label: 'VAS评分', width: 80 }] },
+            { key: '癫痫发作', label: '癫痫发作', flags: ['部分性发作', '部分性继发全面性', '癫痫持续状态'] },
+            { key: '行为异常', label: '行为异常', flags: ['胡言乱语', '幻视', '幻听', '谵妄'], textFields: [{ key: '其他', label: '其他', width: 120 }] },
+            { key: '精神障碍', label: '精神障碍' },
+            { key: '认知功能下降', label: '认知功能下降' },
+            { key: '面额肌张力障碍', label: '面额肌张力障碍' },
+            { key: '口面肌张力障碍', label: '口面肌张力障碍' },
+            { key: '中枢性低通气', label: '中枢性低通气' },
+            { key: '僵人综合征', label: '僵人综合征' },
+            { key: '小脑性共济失调', label: '小脑性共济失调' },
+            { key: '脑干症状', label: '脑干症状', flags: ['复视', '球麻痹'], textFields: [{ key: '其他', label: '其他', width: 120 }] },
+            { key: '斜视性眼震挛-肌震挛综合症', label: '斜视性眼震挛-肌震挛综合症' },
+            { key: '自主神经功能障碍', label: '自主神经功能障碍',
+              flags: ['胃肠低动力', '汗腺分泌异常', '低血压', '心率异常', '二便障碍'],
+              textFields: [{ key: '其他', label: '其他', width: 120 }] },
+            { key: '周围神经高兴奋性', label: '周围神经高兴奋性',
+              flags: ['神经性肌强直', '痉挛-肌束纤颤综合症', "Movan’s综合症"] },
+            { key: '震颤', label: '震颤' },
+            { key: '睡眠障碍', label: '睡眠障碍' },
+            { key: '其他', label: '其他', textFields: [{ key: '描述', label: '描述', width: 150 }] }
+        ];
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            contentEl.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '本次发病临床表现',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderClinicalForm(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 90) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function parseDate(value) {
+            if (!hasValue(value)) {
+                return { year: '', month: '', day: '' };
+            }
+            const parts = String(value).split(/[-/\.]/);
+            return {
+                year: parts[0] || '',
+                month: parts[1] || '',
+                day: parts[2] || ''
+            };
+        }
+
+        function renderDateField(value) {
+            const date = parseDate(value);
+            return '<span class="date-blank">' +
+                renderBlank(date.year, 60) + '年' +
+                renderBlank(date.month, 40) + '月' +
+                renderBlank(date.day, 40) + '日' +
+                '</span>';
+        }
+
+        function renderOption(label, selected) {
+            return '<span class="option ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function renderTriggerItem(meta, data = {}) {
+            let selected = false;
+            let extras = [];
+            if (typeof data === 'boolean') {
+                selected = data;
+            } else if (data && typeof data === 'object') {
+                selected = !!data['是否有'];
+                if (meta.fields) {
+                    extras = meta.fields.map(field =>
+                        '<span>' + field.label + ' ' + renderBlank(data[field.key], field.width || 100) + '</span>'
+                    );
+                }
+            }
+
+            return '<div class="trigger-item ' + (selected ? 'selected' : '') + '">' +
+                '<div class="trigger-title"><span class="circle"></span><span>' + meta.label + '</span></div>' +
+                (extras.length ? '<div class="trigger-extra">' + extras.join('') + '</div>' : '') +
+                '</div>';
+        }
+
+        function renderSymptomCard(meta, data = {}) {
+            const present = !!data['是否出现'];
+            const first = !!data['首发症状'];
+
+            let flagHtml = '';
+            if (meta.flags) {
+                flagHtml = '<div class="flag-list">' + meta.flags.map(flag => {
+                    const flagValue = data[flag];
+                    let active = false;
+                    if (typeof flagValue === 'boolean') {
+                        active = flagValue;
+                    } else {
+                        active = !!flagValue;
+                    }
+                    return '<span class="flag-item ' + (active ? 'selected' : '') + '">' +
+                        '<span class="circle"></span><span>' + flag + '</span>' +
+                        '</span>';
+                }).join('') + '</div>';
+            }
+
+            let textHtml = '';
+            if (meta.textFields) {
+                textHtml = meta.textFields.map(field =>
+                    '<div class="symptom-meta">' + field.label + ' ' + renderBlank(data[field.key], field.width || 120) + '</div>'
+                ).join('');
+            }
+
+            return '<div class="symptom-card ' + (present ? 'present' : '') + '">' +
+                '<div class="symptom-header">' +
+                '<span class="symptom-name">' + meta.label + '</span>' +
+                '<span class="symptom-status">' +
+                '<span class="circle ' + (present ? 'selected' : '') + '"></span><span>' + (present ? '出现' : '未出现') + '</span>' +
+                '</span>' +
+                '</div>' +
+                '<div class="symptom-first-line ' + (first ? 'present' : '') + '">' +
+                '<span class="circle ' + (first ? 'selected' : '') + '"></span>' +
+                '<span>首发症状</span>' +
+                '</div>' +
+                flagHtml +
+                textHtml +
+                '</div>';
+        }
+
+        function renderClinicalForm(content) {
+            if (!content || Object.keys(content).length === 0) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            const attack = content['本次是否明确临床发作'] || {};
+            const psych = content['是否先就诊于精神科'] || {};
+            const onsetType = content['起病形式'] || {};
+            const triggers = content['发病诱因'] || {};
+            const triggerInterval = content['上述诱因距发病时间'] || {};
+            const symptoms = content['本次发病临床症状'] || {};
+
+            const generalSection = '<div class="section">' +
+                '<div class="section-header">一、发病概况</div>' +
+                '<div class="detail-line">' +
+                '<span>是否明确临床发作：</span>' +
+                renderOption('1-否', !attack['是否有']) +
+                renderOption('2-是', attack['是否有']) +
+                '<span>第' + renderBlank(attack['第几次发作'], 60) + '次</span>' +
+                '</div>' +
+                '<div class="detail-line"><span>本次发病日期：</span>' + renderDateField(content['本次发病日期']) + '</div>' +
+                '<div class="detail-line">' +
+                '<span>是否先就诊于精神科：</span>' +
+                renderOption('1-否', !psych['是否有']) +
+                renderOption('2-是', psych['是否有']) +
+                '<span>到神经科就诊日期</span>' + renderDateField(psych['到神经科就诊日期']) +
+                '</div>' +
+                '<div class="detail-line"><span>起病形式：</span>' + onsetTypes.map(item => renderOption(item.label, onsetType[item.key])).join('') + '</div>' +
+                '</div>';
+
+            const triggerItems = triggerMeta.map(meta => renderTriggerItem(meta, triggers[meta.key]));
+            const triggerSection = '<div class="section">' +
+                '<div class="section-header">二、发病诱因</div>' +
+                '<div class="trigger-grid">' + triggerItems.join('') + '</div>' +
+                '<div class="detail-line" style="margin-top: 12px;">' +
+                '<span>距离发病：</span>' +
+                renderOption('不详', triggerInterval['不详']) +
+                '<span>具体天数</span>' + renderBlank(triggerInterval['具体天数'], 80) + '天' +
+                '</div>' +
+                '</div>';
+
+            const symptomCards = symptomMeta.map(meta =>
+                renderSymptomCard(meta, symptoms[meta.key] || {})
+            );
+            const symptomSection = '<div class="section">' +
+                '<div class="section-header">三、临床症状</div>' +
+                '<div class="symptom-grid">' + symptomCards.join('') + '</div>' +
+                '</div>';
+
+            contentEl.innerHTML = '<div class="clinical-form">' +
+                generalSection +
+                triggerSection +
+                symptomSection +
+                '</div>';
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '本次发病临床表现') {
+                if (event.data.data) {
+                    renderClinicalForm(event.data.data);
+                } else if (event.data.html) {
+                    contentEl.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

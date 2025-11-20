@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人口学特征 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .demo-form {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .history-section {
+            margin-bottom: 32px;
+        }
+
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .section-body {
+            padding-left: 4px;
+        }
+
+        .option-line,
+        .detail-line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 8px;
+        }
+
+        .option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 150px;
+        }
+
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .option.selected .circle::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .option.selected {
+            font-weight: 600;
+            color: #1d72b8;
+        }
+
+        .option.selected .circle {
+            border-color: #1d72b8;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 90px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .detail-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .grid-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 8px 16px;
+            margin-bottom: 10px;
+        }
+
+        .sub-section {
+            margin-top: 8px;
+            padding-left: 20px;
+        }
+
+        .diet-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .diet-group {
+            border: 1px solid #dfe6ef;
+            border-radius: 6px;
+            padding: 12px 16px;
+            min-width: 250px;
+            background-color: #f8fbff;
+        }
+
+        .diet-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1d72b8;
+        }
+
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">人口学特征</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const contentEl = document.getElementById('category-content');
+
+        const occupationOptions = [
+            '职员', '工人', '农民', '军人', '教师', '学生',
+            '医务工作者', '公司职员', '自由职业者', '无业者', '离_退休人员'
+        ];
+
+        const ethnicityOptions = ['汉族', '回族', '蒙古族', '满族', '藏族'];
+        const maritalOptions = ['已婚', '未婚', '离异', '丧偶', '再婚'];
+        const medicalCostOptions = ['基本医疗医保(含异地)', '商业保险', '公费医疗', '农村合作医疗', '自费'];
+        const educationOptions = ['研究生及以上', '大学本科', '大专', '中专', '高中', '初中', '小学', '文盲'];
+        const dietFrequencyOptions = [
+            { key: '每日均有摄入', label: '每日均有摄入' },
+            { key: '经常摄入_每周大于3天', label: '经常摄入(每周>3天)' },
+            { key: '很少摄入_每周小于3天', label: '很少摄入(每周<3天)' },
+            { key: '几乎不摄入', label: '几乎不摄入' }
+        ];
+        const incomeOptions = ['不详', '500元以下', '500~3000元', '3000~5000元', '5000~10000元', '10000元以上'];
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            contentEl.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '人口学特征',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderDemographics(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 90) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function renderOption(label, selected) {
+            return '<span class="option ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function renderDietGroup(title, data = {}) {
+            return '<div class="diet-group">' +
+                '<div class="diet-title">' + title + '</div>' +
+                dietFrequencyOptions.map(opt => renderOption(opt.label, !!data[opt.key])).join('') +
+                '</div>';
+        }
+
+        function parseDate(value) {
+            if (!hasValue(value)) {
+                return { year: '', month: '', day: '' };
+            }
+            const parts = String(value).split(/[-/\.]/);
+            return {
+                year: parts[0] || '',
+                month: parts[1] || '',
+                day: parts[2] || ''
+            };
+        }
+
+        function renderDateField(value) {
+            const date = parseDate(value);
+            return '<span class="detail-text">' +
+                renderBlank(date.year, 60) + '年' +
+                renderBlank(date.month, 40) + '月' +
+                renderBlank(date.day, 40) + '日' +
+                '</span>';
+        }
+
+        function renderDemographics(content) {
+            if (!content || Object.keys(content).length === 0) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            const gender = content['性别'] || {};
+            const general = content['一般情况'] || {};
+            const hand = general['利手'] || {};
+            const occupation = content['职业'] || {};
+            const ethnicity = content['民族'] || {};
+            const birthDate = (content['出生日期'] || {});
+            const calendar = birthDate['历法'] || {};
+            const birthplace = content['出生地'] || {};
+            const residence = content['久居地'] || {};
+            const marriage = content['婚姻状况'] || {};
+            const insurance = content['医疗费用'] || {};
+            const education = content['文化程度'] || {};
+            const diet = content['饮食习惯'] || {};
+            const meat = content['肉类摄入'] || {};
+            const whiteMeat = meat['白肉摄入(鸡鱼)'] || {};
+            const redMeat = meat['红肉摄入(牛羊)'] || {};
+            const vegetables = content['蔬菜摄入'] || {};
+            const fruits = content['水果摄入'] || {};
+            const income = content['家庭人均月收入'] || {};
+
+            const html = '<div class="demo-form">' +
+                '<div class="history-section">' +
+                '<div class="section-header">1. 性别</div>' +
+                '<div class="section-body">' +
+                renderOption('男', gender['男']) +
+                renderOption('女', gender['女']) +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">2. 一般情况</div>' +
+                '<div class="section-body">' +
+                '<div class="detail-line"><span class="detail-text">身高(cm)' + renderBlank(general['身高(cm)']) + '</span>' +
+                '<span class="detail-text">体重(kg)' + renderBlank(general['体重(kg)']) + '</span></div>' +
+                '<div class="detail-line">利手：' +
+                renderOption('左利手', hand['左利手']) +
+                renderOption('右利手', hand['右利手']) +
+                renderOption('不详', hand['不详']) +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">3. 职业</div>' +
+                '<div class="section-body">' +
+                '<div class="grid-options">' +
+                occupationOptions.map(label => renderOption(label, occupation[label])).join('') +
+                '</div>' +
+                '<div class="detail-line"><span class="detail-text">其他' + renderBlank(occupation['其他'], 200) + '</span></div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">4. 民族</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                ethnicityOptions.map(label => renderOption(label, ethnicity[label])).join('') +
+                '</div>' +
+                '<div class="detail-line"><span class="detail-text">其他' + renderBlank(ethnicity['其他'], 200) + '</span></div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">5. 出生信息</div>' +
+                '<div class="section-body">' +
+                '<div class="detail-line"><span class="detail-text">出生日期：</span>' + renderDateField(birthDate['出生年月日']) + '</div>' +
+                '<div class="detail-line">历法：' +
+                renderOption('阳历', calendar['阳历']) +
+                renderOption('阴历', calendar['阴历']) +
+                '</div>' +
+                '<div class="detail-line"><span class="detail-text">出生地：省/直辖市' + renderBlank(birthplace['省/直辖市']) + '市' + renderBlank(birthplace['市']) + '</span></div>' +
+                '<div class="detail-line"><span class="detail-text">久居地：省/直辖市' + renderBlank(residence['省/直辖市']) + '市' + renderBlank(residence['市']) + '</span></div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">6. 婚姻状况</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                maritalOptions.map(label => renderOption(label, marriage[label])).join('') +
+                '</div>' +
+                '<div class="detail-line"><span class="detail-text">其他' + renderBlank(marriage['其他'], 200) + '</span></div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">7. 医疗费用来源</div>' +
+                '<div class="section-body">' +
+                '<div class="grid-options">' +
+                medicalCostOptions.map(label => renderOption(label, insurance[label])).join('') +
+                '</div>' +
+                '<div class="detail-line"><span class="detail-text">其他' + renderBlank(insurance['其他'], 200) + '</span></div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">8. 文化程度</div>' +
+                '<div class="section-body">' +
+                '<div class="grid-options">' +
+                educationOptions.map(label => renderOption(label, education[label])).join('') +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">9. 饮食与营养</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                renderOption('信息可获得', diet['信息可获得']) +
+                renderOption('不详', diet['不详']) +
+                '</div>' +
+                '<div class="diet-grid">' +
+                renderDietGroup('白肉摄入(鸡鱼)', whiteMeat) +
+                renderDietGroup('红肉摄入(牛羊)', redMeat) +
+                renderDietGroup('蔬菜摄入', vegetables) +
+                renderDietGroup('水果摄入', fruits) +
+                '</div>' +
+                '<div class="detail-line"><span class="detail-text">特殊饮食习惯' + renderBlank(content['特殊饮食习惯'], 260) + '</span></div>' +
+                '</div>' +
+                '</div>' +
+
+                '<div class="history-section">' +
+                '<div class="section-header">10. 家庭人均月收入</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                incomeOptions.map(label => renderOption(label, income[label])).join('') +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            contentEl.innerHTML = html;
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '人口学特征') {
+                if (event.data.data) {
+                    renderDemographics(event.data.data);
+                } else if (event.data.html) {
+                    contentEl.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

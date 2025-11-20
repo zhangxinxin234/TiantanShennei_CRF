@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实验室检查 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+            color: #222;
+        }
+
+        .container {
+            max-width: none;
+            width: 100%;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            padding: 32px 40px;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .lab-form {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .section {
+            margin-bottom: 32px;
+        }
+
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .subsection-title {
+            font-weight: 600;
+            margin: 16px 0 8px;
+        }
+
+        .lab-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #222;
+            margin-bottom: 20px;
+        }
+
+        .lab-table td,
+        .lab-table th {
+            border: 1px solid #222;
+            padding: 10px 12px;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        .label-cell {
+            font-weight: 600;
+            width: 120px;
+        }
+
+        .value-cell,
+        .option-cell {
+            white-space: nowrap;
+        }
+
+        .value-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+        }
+
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .circle.selected::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .flag-selected,
+        .value-selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .value-selected .blank {
+            border-bottom-color: #1d72b8;
+        }
+        }
+
+        .option-cell.selected,
+        .value-cell.selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 80px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+            margin: 0 4px;
+        }
+
+        .state-table-wrapper {
+            margin-bottom: 24px;
+        }
+
+        .state-table-wrapper .section-subtitle {
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #bbb;
+        }
+
+        .state-table-wrapper th,
+        .state-table-wrapper td {
+            border: 1px solid #bbb;
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .state-table-wrapper th:first-child,
+        .state-table-wrapper td:first-child {
+            text-align: left;
+            width: 220px;
+        }
+
+        .virus-options {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .virus-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #bbb;
+        }
+
+        .virus-table th,
+        .virus-table td {
+            border: 1px solid #bbb;
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .virus-table td:first-child {
+            text-align: left;
+            font-weight: 500;
+            width: 150px;
+        }
+
+        .virus-inline-wrapper {
+            margin: 0;
+        }
+
+        .virus-inline-wrapper .virus-options {
+            margin-bottom: 6px;
+        }
+
+        .virus-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .state-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .auto-antibody-inline {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .auto-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .csf-table .label-cell {
+            width: 160px;
+            background-color: transparent;
+        }
+
+        .csf-table td {
+            vertical-align: middle;
+        }
+
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            .lab-table td,
+            .lab-table th {
+                padding: 8px 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">实验室检查</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const contentEl = document.getElementById('category-content');
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            contentEl.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '实验室检查',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderLabForm(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 80) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function renderFlag(label, selected) {
+            return '<span style="display:inline-flex;align-items:center;gap:6px;margin-right:10px;" class="' + (selected ? 'flag-selected' : '') + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function renderDateBlanks(value) {
+            if (!hasValue(value)) {
+                return renderBlank('', 50) + '年 ' + renderBlank('', 30) + '月 ' + renderBlank('', 30) + '日';
+            }
+            const parts = String(value).split(/[-/\.]/);
+            return renderBlank(parts[0] || '', 50) + '年 ' +
+                renderBlank(parts[1] || '', 30) + '月 ' +
+                renderBlank(parts[2] || '', 30) + '日';
+        }
+
+        function renderLabelCell(text, colspan) {
+            return '<td class="label-cell"' + (colspan ? ' colspan="' + colspan + '"' : '') + '>' + text + '</td>';
+        }
+
+        function renderValueCell(text, value, suffix, width) {
+            const selected = hasValue(value);
+            return '<td class="value-cell ' + (selected ? 'selected' : '') + '">' +
+                (text ? '<span>' + text + '</span>' : '') +
+                renderBlank(value, width || 80) +
+                (suffix ? '<span>' + suffix + '</span>' : '') +
+                '</td>';
+        }
+
+        function renderValueContent(text, value, suffix, width) {
+            const selected = hasValue(value);
+            return '<span class="' + (selected ? 'value-selected' : '') + '">' +
+                (text ? '<span>' + text + '</span>' : '') +
+                renderBlank(value, width || 80) +
+                (suffix ? '<span>' + suffix + '</span>' : '') +
+                '</span>';
+        }
+
+        function renderValueOption(label, value, suffix, width) {
+            const selected = hasValue(value);
+            return '<span class="value-option ' + (selected ? 'value-selected' : '') + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + label + '</span>' +
+                renderBlank(value, width || 80) +
+                (suffix ? '<span>' + suffix + '</span>' : '') +
+                '</span>';
+        }
+
+        function renderVirusCell(value) {
+            let text = '';
+            let selected = false;
+            let circleSelected = false;
+            if (value && typeof value === 'object') {
+                const detail = value['结果'] || value['结果值'] || value['描述'] || value['value'];
+                if (hasValue(detail)) {
+                    text = detail;
+                    selected = true;
+                    circleSelected = true;
+                } else if (value['有阳性'] || value['阳性']) {
+                    text = '阳性';
+                    selected = true;
+                    circleSelected = true;
+                } else if (value['均阴性'] || value['阴性']) {
+                    text = '阴性';
+                } else if ('IgG' in value || 'IgM' in value) {
+                    const positive = isVirusPositive(value);
+                    const negative = isVirusNegative(value);
+                    if (positive) {
+                        text = '阳性';
+                        selected = true;
+                        circleSelected = true;
+                    } else if (negative) {
+                        text = '阴性';
+                    }
+                }
+            } else if (hasValue(value)) {
+                text = value;
+                selected = true;
+                circleSelected = true;
+            }
+            return '<span class="virus-cell ' + (selected ? 'value-selected' : '') + '">' +
+                '<span class="circle ' + (circleSelected ? 'selected' : '') + '"></span>' +
+                (text ? '<span>' + escapeHtml(text) + '</span>' : '') +
+                '</span>';
+        }
+
+        function isVirusPositive(value) {
+            if (!value) return false;
+            if (typeof value === 'object') {
+                if ('有阳性' in value) return !!value['有阳性'];
+                if ('阳性' in value) return !!value['阳性'];
+                if ('IgG' in value || 'IgM' in value) {
+                    return isVirusPositive(value['IgG']) || isVirusPositive(value['IgM']);
+                }
+                return Object.values(value).some(v => isVirusPositive(v));
+            }
+            return hasValue(value);
+        }
+
+        function isVirusNegative(value) {
+            if (!value || typeof value !== 'object') return false;
+            if ('均阴性' in value) return !!value['均阴性'];
+            if ('阴性' in value) return !!value['阴性'];
+            return false;
+        }
+
+        function collectVirusEntries(data = {}) {
+            if (!data || typeof data !== 'object') return [];
+            if (data['异常项目'] && typeof data['异常项目'] === 'object') {
+                return Object.entries(data['异常项目']).map(([name, values]) => ({
+                    name,
+                    igg: values ? values['IgG'] : '',
+                    igm: values ? values['IgM'] : ''
+                }));
+            }
+            const ignoreKeys = new Set(['是否完成', '未做', '均正常', '有异常']);
+            return Object.entries(data)
+                .filter(([key, value]) => !ignoreKeys.has(key) && value && typeof value === 'object' && ('IgG' in value || 'IgM' in value))
+                .map(([name, values]) => ({
+                    name,
+                    igg: values['IgG'],
+                    igm: values['IgM']
+                }));
+        }
+
+        function renderStatusCell(value, showBlank) {
+            const selected = typeof value === 'boolean' ? value : hasValue(value);
+            let content = '<span class="state-cell ' + (selected ? 'value-selected' : '') + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>';
+            if (showBlank) {
+                content += renderBlank(value, 80);
+            }
+            content += '</span>';
+            return content;
+        }
+
+        function renderStatusSubTable(data = {}, columns = []) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const header = '<tr><th style="width: 140px;">项目</th>' +
+                columns.map(col => '<th>' + col.label + '</th>').join('') + '</tr>';
+            const body = Object.entries(data).map(([name, states]) => {
+                return '<tr>' +
+                    '<td>' + name + '</td>' +
+                    columns.map(col => '<td>' + renderStatusCell(states ? states[col.key] : undefined, col.showBlank) + '</td>').join('') +
+                    '</tr>';
+            }).join('');
+            return '<table class="virus-table">' + header + body + '</table>';
+        }
+
+        function renderSerumVirusBlock(data = {}, options = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const viruses = collectVirusEntries(data);
+            if (!viruses.length) return '';
+            const notTested = !!(data['未做'] || data['是否完成'] === false);
+            const allNormal = data['均正常'] !== undefined ? data['均正常'] : viruses.every(entry => isVirusNegative(entry.igg) && isVirusNegative(entry.igm));
+            const hasAbnormal = data['有异常'] !== undefined ? data['有异常'] : viruses.some(entry => isVirusPositive(entry.igg) || isVirusPositive(entry.igm));
+            const header = '<tr><th style="width: 140px;">病毒名称</th><th>IgG</th><th>IgM</th></tr>';
+            const body = viruses.map(({ name, igg, igm }) => {
+                return '<tr>' +
+                    '<td>' + name + '</td>' +
+                    '<td>' + renderVirusCell(igg) + '</td>' +
+                    '<td>' + renderVirusCell(igm) + '</td>' +
+                    '</tr>';
+            }).join('');
+            const title = options.title !== undefined ? options.title : '血清病毒学';
+            const wrapperClass = 'state-table-wrapper' + (options.inline ? ' virus-inline-wrapper' : '');
+            return '<div class="' + wrapperClass + '">' +
+                (title ? '<div class="section-subtitle">' + title + '</div>' : '') +
+                '<div class="virus-options">' +
+                renderFlag('a. 未做', notTested) +
+                renderFlag('b. 均阴性', allNormal) +
+                renderFlag('c. 有阳性', hasAbnormal) +
+                '</div>' +
+                '<table class="virus-table">' + header + body + '</table>' +
+                '</div>';
+        }
+
+        function renderOptionCell(text, selected, value, suffix, width) {
+            return '<td class="option-cell ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + text + '</span>' +
+                (value !== undefined ? renderBlank(value, width || 80) : '') +
+                (suffix ? '<span>' + suffix + '</span>' : '') +
+                '</td>';
+        }
+
+        function renderRow(cells) {
+            return '<tr>' + cells.join('') + '</tr>';
+        }
+
+        const STATE_KEYS = ['阴性', '弱阳性', '阳性', '均阴性', '有阳性'];
+
+        function flattenStateEntries(obj, prefix = '') {
+            const rows = [];
+            Object.entries(obj || {}).forEach(([key, value]) => {
+                if (value && typeof value === 'object' && STATE_KEYS.some(k => k in value)) {
+                    rows.push({ label: prefix ? prefix + ' - ' + key : key, states: value });
+                } else if (value && typeof value === 'object') {
+                    rows.push(...flattenStateEntries(value, prefix ? prefix + ' - ' + key : key));
+                }
+            });
+            return rows;
+        }
+
+        function renderStateTable(title, data = {}) {
+            const rows = flattenStateEntries(data);
+            if (!rows.length) return '';
+            const activeKeys = STATE_KEYS.filter(key => rows.some(row => row.states && key in row.states));
+            if (!activeKeys.length) return '';
+            const head = '<tr><th>项目</th>' + activeKeys.map(key => '<th>' + key + '</th>').join('') + '</tr>';
+            const body = rows.map(row => {
+                const cells = activeKeys.map(key => '<td>' + (row.states && row.states[key] ? '<span class="circle selected"></span>' : '<span class="circle"></span>') + '</td>').join('');
+                return '<tr><td>' + row.label + '</td>' + cells + '</tr>';
+            }).join('');
+            return '<div class="state-table-wrapper">' +
+                '<div class="section-subtitle">' + title + '</div>' +
+                '<table>' + head + body + '</table>' +
+                '</div>';
+        }
+
+        function renderPathogenTable(bloodData = {}, csfData = {}) {
+            const tableRows = [];
+
+            const renderHeaderRow = () => '<tr>' +
+                '<th style="width:120px">项目</th>' +
+                '<th>血清</th>' +
+                '<th>脑脊液</th>' +
+                '</tr>';
+
+            const renderDetectionTimeRow = () => '<tr>' +
+                '<td class="label-cell">检测时间</td>' +
+                '<td class="value-cell">' + renderDateBlanks(bloodData['检测时间']) + '</td>' +
+                '<td class="value-cell">' + renderDateBlanks(csfData['检测时间']) + '</td>' +
+                '</tr>';
+
+            const renderMethodRow = (title, getter) => '<tr>' +
+                '<td class="label-cell">' + title + '</td>' +
+                '<td class="value-cell">' + renderMethodCell(getter(bloodData)) + '</td>' +
+                '<td class="value-cell">' + renderMethodCell(getter(csfData)) + '</td>' +
+                '</tr>';
+
+            const renderMethodCell = (data = {}) => {
+                const result = data['结果'] || {};
+                const relevance = data['临床相关性'] || {};
+                return '<div>' +
+                    renderRadioRow('1-阴性', result['阴性']) +
+                    renderRadioRow('2-阳性', result['阳性'], true) +
+                    '</div>' +
+                    '<div style="margin-top:4px;font-size:14px;">' +
+                    renderRadioRow('a. 临床不相关', relevance['临床不相关']) +
+                    renderRadioRow('b. 临床可能相关', relevance['临床可能相关']) +
+                    renderRadioRow('c. 临床相关', relevance['临床相关']) +
+                    '</div>';
+            };
+
+            const renderRadioRow = (label, selected, withBlank) => '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + label + '</span>' +
+                (withBlank ? renderBlank('', 120) : '') +
+                '</div>';
+
+            tableRows.push(renderDetectionTimeRow());
+            tableRows.push(renderMethodRow('○1-PCR 法', data => data['PCR_法'] || {}));
+            tableRows.push(renderMethodRow('○2-二代测序', data => data['二代测序'] || {}));
+
+            return '<table class="lab-table">' + renderHeaderRow() + tableRows.join('') + '</table>';
+        }
+
+        function renderCsfTable(data = {}) {
+            const cell = data['细胞比例'] || {};
+            const cytology = data['脑脊液细胞学'] || {};
+            const rows = [];
+            const addRow = (label, content) => {
+                rows.push('<tr>' + renderLabelCell(label) + '<td colspan="5">' + content + '</td></tr>');
+            };
+
+            addRow('1. 检查日期/时机', '日期：' + renderDateBlanks(data['检查日期']) +
+                '<span style="margin-left:20px;">' +
+                renderFlag('急性期(≤3个月)', data['检查时机'] ? data['检查时机']['急性期(≤3个月)'] : false) +
+                renderFlag('缓解期(>3个月)', data['检查时机'] ? data['检查时机']['缓解期(>3个月)'] : false) +
+                '</span>');
+
+            addRow('2. 压力(mmH2O)', renderValueContent('', data['压力(mmH2O)'], 'mmH2O', 120));
+            addRow('3. 细胞总数(个/ul)', renderValueContent('', data['细胞总数(个/ul)'], '个/ul', 120));
+            addRow('4. WBC数(个/ul)', renderValueContent('', data['WBC数(个/ul)'], '个/ul', 120));
+
+            addRow('5. 细胞比例', '单核：' + renderBlank(cell['单核(%)'], 80) +
+                '% &nbsp;&nbsp; 多核：' + renderBlank(cell['多核(%)'], 80) + '%');
+
+            addRow('6. CSF蛋白(mg/ml)', renderValueContent('', data['脑脊液蛋白(mg/ml)'], 'mg/ml', 120));
+            addRow('7. 氯(mmol/L)', renderValueContent('', data['脑脊液氯(mmol/L)'], 'mmol/L', 120));
+            addRow('8. 糖(mmol/L)', renderValueContent('', data['脑脊液糖(mmol/L)'], 'mmol/L', 120));
+            addRow('9. 同期血糖(mmol/L)', renderValueContent('', data['同期血糖(mmol/L)'], 'mmol/L', 120));
+
+            addRow('10. 脑脊液涂片', renderFlag('阴性', data['脑脊液涂片'] ? data['脑脊液涂片']['阴性'] : false) +
+                renderFlag('阳性', data['脑脊液涂片'] ? data['脑脊液涂片']['阳性'] : false));
+
+            addRow('11. TB-SPOT', renderFlag('阴性', data['脑脊液(TB-SPOT)'] ? data['脑脊液(TB-SPOT)']['阴性'] : false) +
+                renderFlag('阳性', data['脑脊液(TB-SPOT)'] ? data['脑脊液(TB-SPOT)']['阳性'] : false));
+
+            addRow('12. 寄生虫', renderFlag('囊虫', data['脑脊液寄生虫'] ? data['脑脊液寄生虫']['囊虫'] : false) +
+                renderFlag('钩体', data['脑脊液寄生虫'] ? data['脑脊液寄生虫']['钩体'] : false) +
+                renderFlag('曼裂', data['脑脊液寄生虫'] ? data['脑脊液寄生虫']['曼裂'] : false) +
+                '<span>其他：' + renderBlank(data['脑脊液寄生虫'] ? data['脑脊液寄生虫']['其他'] : '', 120) + '</span>');
+
+            addRow('13. 24h IgG合成率', renderValueContent('', data['24h IgG合成率'], '', 120));
+            addRow('14. CSF-ALB(mg/ml)', renderValueContent('', data['CSF-ALB(mg/ml)'], 'mg/ml', 120));
+            addRow('15. S-ALB', renderValueContent('', data['S-ALB'], '', 120));
+            addRow('16. CSF-IgG(mg/ml)', renderValueContent('', data['CSF-IgG(mg/ml)'], 'mg/ml', 120));
+            addRow('17. S-IgG', renderValueContent('', data['S-IgG'], '', 120));
+
+            addRow('18. 脑脊液特异性OB', renderFlag('阴性', data['脑脊液特异性OB'] ? data['脑脊液特异性OB']['阴性'] : false) +
+                renderFlag('弱阳性', data['脑脊液特异性OB'] ? data['脑脊液特异性OB']['弱阳性'] : false) +
+                renderFlag('阳性', data['脑脊液特异性OB'] ? data['脑脊液特异性OB']['阳性'] : false));
+
+            const activatedLymph = cytology['激活淋巴细胞'] || {};
+            const plasmaCells = cytology['浆细胞'] || {};
+            addRow('19. 细胞学', '<div>WBC(每0.5ml)：' + renderBlank(cytology['WBC总数(每0.5ml)'], 80) + '</div>' +
+                '<div>嗜酸比例(%)：' + renderBlank(cytology['嗜酸粒细胞比例(%)'], 80) + '%</div>' +
+                '<div>' +
+                '<span style="margin-right:12px;">激活淋巴细胞：' +
+                renderFlag('阴性', activatedLymph['阴性']) +
+                renderFlag('阳性', activatedLymph['阳性']) +
+                '</span>' +
+                '<span>浆细胞：' +
+                renderFlag('阴性', plasmaCells['阴性']) +
+                renderFlag('阳性', plasmaCells['阳性']) +
+                '</span>' +
+                '</div>');
+
+            return '<table class="lab-table csf-table">' + rows.join('') + '</table>';
+        }
+
+        function renderAutoAntibodyInline(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '<span>未提供</span>';
+            const method = data['方法'] || {};
+            const location = data['地点'] || {};
+            const result = data['结果'] || {};
+            return '<div class="auto-antibody-inline">' +
+                '<div class="auto-row">方法：' +
+                renderFlag('ELISA', method['ELISA']) +
+                renderFlag('细胞法', method['细胞法']) +
+                renderFlag('CBA', method['CBA']) +
+                '</div>' +
+                '<div class="auto-row">地点：' +
+                renderFlag('本院', location['本院']) +
+                renderFlag('外院', location['外院']) +
+                '</div>' +
+                '<div class="auto-row">结果：' +
+                renderFlag('阴性', result['阴性']) +
+                '<span>弱阳性' + renderBlank(result['弱阳性'], 80) + '</span>' +
+                '<span>阳性' + renderBlank(result['阳性'], 80) + '</span>' +
+                '<span>强阳性' + renderBlank(result['强阳性'], 80) + '</span>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderParaneoplasticInline(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '<span>未提供</span>';
+            const positives = data['有阳性'] || {};
+            const hasPositive = Object.entries(positives)
+                .some(([key, value]) => key !== '其他' && !!value);
+            const otherText = positives['其他'] || '';
+            const hasOther = hasValue(otherText);
+            const list = Object.entries(positives)
+                .filter(([key, value]) => key !== '其他' && value)
+                .map(([key]) => key)
+                .join('、');
+            const showPositive = hasPositive || hasOther;
+            const markerRows = Object.entries(positives)
+                .filter(([key]) => key !== '其他')
+                .map(([key, value]) => renderFlag(key, value))
+                .join('');
+            return '<div class="auto-antibody-inline">' +
+                '<div class="auto-row">' +
+                renderFlag('均阴性', data['均阴性']) +
+                renderFlag('有阳性', showPositive) +
+                '</div>' +
+                (markerRows ? '<div class="auto-row">' + markerRows + '</div>' : '') +
+                (showPositive ? '<div>阳性项目：' + (list || '无') + (hasOther ? '，其他：' + escapeHtml(otherText) : '') + '</div>' : '<div>阳性项目：无</div>') +
+                '</div>';
+        }
+
+        function renderBrainAutoInline(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '<span>未提供</span>';
+            const method = data['方法'] || {};
+            const tba = method['TBA'] || {};
+            return '<div class="auto-antibody-inline">' +
+                (hasValue(data['阳性抗体']) ? '<div>阳性抗体：' + renderBlank(data['阳性抗体'], 200) + '</div>' : '<div>阳性抗体：' + renderBlank('', 200) + '</div>') +
+                '<div>检测公司：' + renderBlank(data['检测公司'], 200) + '</div>' +
+                '<div>滴度：' + renderBlank(data['滴度'], 200) + '</div>' +
+                '<div class="auto-row">方法：' +
+                renderFlag('不详', method['不详']) +
+                renderFlag('ELISA', method['ELISA']) +
+                renderFlag('CBA', method['CBA']) +
+                renderFlag('TBA', tba['是否使用']) +
+                '<span>部位：' + renderBlank(tba && tba['TBA 部位'] ? tba['TBA 部位'] : '', 120) + '</span>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderAutoImmuneSection(title, data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            const addRow = (label, content) => {
+                rows.push('<tr>' + renderLabelCell(label) + '<td colspan="5">' + content + '</td></tr>');
+            };
+
+            addRow('检查日期', renderDateBlanks(data['检查日期']));
+
+            const antibodyMap = {
+                '1. AQP4抗体': data['AQP4抗体'],
+                '2. MBP抗体': data['MBP抗体'],
+                '3. MOG抗体': data['MOG抗体']
+            };
+            Object.entries(antibodyMap).forEach(([label, entry]) => {
+                addRow(label, renderAutoAntibodyInline(entry));
+            });
+
+            if (data['副肿瘤抗体']) {
+                addRow('4. 副肿瘤抗体', renderParaneoplasticInline(data['副肿瘤抗体']));
+            }
+
+            if (data['自免脑抗体']) {
+                addRow('5. 自免脑抗体', renderBrainAutoInline(data['自免脑抗体']));
+            }
+
+            if (data['病毒学']) {
+                const virusRow = renderSerumVirusBlock(data['病毒学'], { title: '', inline: true });
+                if (virusRow) {
+                    addRow('6. 病毒学', virusRow);
+                }
+            }
+
+            return '<div class="subsection-title">' + title + '</div>' +
+                '<table class="lab-table auto-immune-table">' + rows.join('') + '</table>';
+        }
+
+        function renderLabForm(content) {
+            if (!content || Object.keys(content).length === 0) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            const serum = content['本次发病相关血清免疫学相关检查'] || {};
+            const csf = content['本次发病脑脊液检查'] || {};
+            const autoImmune = content['自身抗体及病毒学检测'] || {};
+            const pathogen = content['病原学检测'] || {};
+
+            const bloodRoutine = serum['血常规'] || {};
+            const biochem = serum['生化'] || {};
+            const bloodLipids = serum['血脂'] || {};
+            const coag = serum['凝血项'] || {};
+            const immuneGlob = serum['免疫球蛋白(g/L)'] || {};
+            const lymph = serum['淋巴细胞亚群(%)'] || {};
+
+            const mainRows = [];
+            const addRow = (label, content) => {
+                mainRows.push('<tr>' + renderLabelCell(label) + '<td colspan="5">' + content + '</td></tr>');
+            };
+
+            addRow('检查日期/时机', '日期：' + renderDateBlanks(serum['检查日期']) +
+                '<span style="margin-left:20px;">' +
+                renderFlag('急性期(≤3个月)', serum['检查时机'] ? serum['检查时机']['急性期(≤3个月)'] : false) +
+                renderFlag('缓解期(>3个月)', serum['检查时机'] ? serum['检查时机']['缓解期(>3个月)'] : false) +
+                '</span>');
+
+            addRow('1. C反应蛋白(mg/L)', renderValueContent('', serum['C反应蛋白(mg/L)'], 'mg/L', 140));
+            addRow('2. 血沉(mm/h)', renderValueContent('', serum['血沉(mm/h)'], 'mm/h', 140));
+            addRow('3. D-二聚体(g/L)', renderValueContent('', serum['D二聚体(g/L)'], 'g/L', 140));
+
+            addRow('4. ASO (IU/ml)', renderFlag('a. 未做', !hasValue(serum['ASO(IU/ml)'])) +
+                '<span style="margin-left:15px;">b. 具体 ' + renderBlank(serum['ASO(IU/ml)'], 120) + ' IU/ml</span>');
+
+            addRow('5. RF (IU/ml)', renderFlag('a. 未做', !hasValue(serum['RF(IU/ml)'])) +
+                '<span style="margin-left:15px;">b. 具体 ' + renderBlank(serum['RF(IU/ml)'], 120) + ' IU/ml</span>');
+
+            addRow('6. 血常规',
+                renderValueOption('a. WBC', bloodRoutine['WBC(10^9/L)'], '×10^9/L', 100) +
+                renderValueOption('b. Hb', bloodRoutine['Hb(g/L)'], 'g/L', 100) +
+                renderValueOption('c. PLT', bloodRoutine['PLT(10^9/L)'], '×10^9/L', 100) +
+                renderValueOption('d. EO', bloodRoutine['EO(%)'], '%', 100));
+
+            addRow('7. 生化',
+                renderValueOption('a. ALT', biochem['ALT(U/L)'], 'U/L', 80) +
+                renderValueOption('b. AST', biochem['AST(U/L)'], 'U/L', 80) +
+                renderValueOption('c. ALP', biochem['ALP(U/L)'], 'U/L', 80) +
+                renderValueOption('d. γ-GT', biochem['γGT(U/L)'], 'U/L', 80) +
+                renderValueOption('e. BUN', biochem['BUN(mmol/L)'], 'mmol/L', 80) +
+                renderValueOption('f. Cr', biochem['Cr(umol/L)'], 'umol/L', 80) +
+                renderValueOption('g. eGFR', biochem['eGFR(ml/min)'], 'ml/min', 80));
+
+            addRow('8. 糖化血红蛋白(%)', renderValueContent('', serum['糖化血红蛋白(%)'], '%', 140));
+
+            addRow('9. 血脂',
+                renderValueOption('a. TG', bloodLipids['TG(mmol/L)'], 'mmol/L', 80) +
+                renderValueOption('b. TC', bloodLipids['TC(mmol/L)'], 'mmol/L', 80) +
+                renderValueOption('c. LDL', bloodLipids['LDL(mmol/L)'], 'mmol/L', 80) +
+                renderValueOption('d. HDL', bloodLipids['HDL(mmol/L)'], 'mmol/L', 80));
+
+            addRow('10. 凝血项',
+                renderValueOption('a. PT', coag['PT(s)'], 's', 80) +
+                renderValueOption('b. INR', coag['INR'], '', 80) +
+                renderValueOption('c. APTT', coag['APTT(s)'], 's', 80) +
+                renderValueOption('d. TT', coag['TT(s)'], 's', 80));
+
+            addRow('11. 免疫球蛋白(g/L)',
+                '○a. IgG ' + renderBlank(immuneGlob['IgG'], 80) + ' g/L ' +
+                '○b. IgA ' + renderBlank(immuneGlob['IgA'], 80) + ' g/L ' +
+                '○c. IgM ' + renderBlank(immuneGlob['IgM'], 80) + ' g/L');
+
+            addRow('12. 淋巴细胞亚群(%)',
+                '○a. ToT ' + renderBlank(lymph['ToT'], 80) + '% ' +
+                '○b. Th ' + renderBlank(lymph['Th'], 80) + '% ' +
+                '○c. Ts ' + renderBlank(lymph['Ts'], 80) + '% ' +
+                '○d. Th/Ts ' + renderBlank(lymph['Th_Ts'], 80) + ' ' +
+                '○e. B ' + renderBlank(lymph['B'], 80) + '% ' +
+                '○f. NK ' + renderBlank(lymph['NK'], 80) + '%');
+            const infectionTable = renderStatusSubTable(serum['传染病'], [
+                { label: '阴性', key: '阴性' },
+                { label: '阳性', key: '阳性' }
+            ]);
+            if (infectionTable) addRow('13. 传染病', infectionTable);
+
+            const autoimmuneFull = renderStatusSubTable(serum['免疫全套'], [
+                { label: '阴性', key: '阴性' },
+                { label: '弱阳性', key: '弱阳性' },
+                { label: '阳性', key: '阳性' }
+            ]);
+            if (autoimmuneFull) addRow('14. 免疫全套', autoimmuneFull);
+
+            const ancaTable = renderStatusSubTable(serum['ANCA抗体谱'], [
+                { label: '阴性', key: '阴性' },
+                { label: '阳性', key: '阳性', showBlank: true }
+            ]);
+            if (ancaTable) addRow('15. ANCA抗体谱', ancaTable);
+
+            const thyroid = serum['甲状腺功能'] || {};
+            addRow('16. 甲状腺功能',
+                'FT3 ' + renderBlank(thyroid['FT3(pmol/L)'], 80) + ' pmol/L ' +
+                'FT4 ' + renderBlank(thyroid['FT4(pmol/L)'], 80) + ' pmol/L ' +
+                'TPO-Ab ' + renderBlank(thyroid['TPO-Ab(IU/ml)'], 80) + ' IU/ml ' +
+                'TG-Ab ' + renderBlank(thyroid['TG-Ab(IU/ml)'], 80) + ' IU/ml');
+
+            const complement = serum['补体'] || {};
+            addRow('17. 补体',
+                'C3 ' + renderBlank(complement['C3(g/L)'], 80) + ' g/L ' +
+                'C4 ' + renderBlank(complement['C4(g/L)'], 80) + ' g/L');
+
+            const antiphos = serum['心磷脂抗体'] || {};
+            addRow('18. 心磷脂抗体',
+                renderFlag('阴性', antiphos['阴性']) +
+                renderFlag('阳性', antiphos['阳性']));
+
+            const parasiteAb = serum['血寄生虫抗体'] || {};
+            addRow('19. 血寄生虫抗体',
+                renderFlag('囊虫', parasiteAb['囊虫']) +
+                renderFlag('钩体', parasiteAb['钩体']) +
+                renderFlag('曼裂', parasiteAb['曼裂']) +
+                '<span>其他：' + renderBlank(parasiteAb['其他'], 120) + '</span>');
+
+            const tumor = serum['肿瘤标记物'] || {};
+            addRow('20. 肿瘤标记物',
+                renderFlag('均正常', tumor['均正常']) +
+                renderFlag('有异常', tumor['有异常']) +
+                '<div style="margin-top:6px;">' +
+                Object.entries(tumor['异常指标'] || {}).map(([name, value]) =>
+                    renderValueOption(name, value, '', 80)
+                ).join('') +
+                '</div>');
+
+            addRow('21. 血清(病毒学)', renderSerumVirusBlock(serum['血清(病毒学)'] || {}, { title: '', inline: true }));
+
+            const mainTable = '<table class="lab-table">' + mainRows.join('') + '</table>';
+
+            contentEl.innerHTML = '<div class="lab-form">' +
+                '<div class="section">' +
+                '<div class="section-header">一、本次发病相关血清免疫学相关检查</div>' +
+                mainTable +
+                '</div>' +
+                '<div class="section">' +
+                '<div class="section-header">二、本次发病脑脊液检查</div>' +
+                renderCsfTable(csf) +
+                '</div>' +
+                '<div class="section">' +
+                '<div class="section-header">三、自身抗体及病毒学检测</div>' +
+                renderAutoImmuneSection('血清', autoImmune['血清'] || {}) +
+                renderAutoImmuneSection('脑脊液', autoImmune['脑脊液'] || {}) +
+                '</div>' +
+                '<div class="section">' +
+                '<div class="section-header">四、病原学检测</div>' +
+                renderPathogenTable(pathogen['血清'] || {}, pathogen['脑脊液'] || {}) +
+                '</div>' +
+                '</div>';
+       }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '实验室检查') {
+                if (event.data.data) {
+                    renderLabForm(event.data.data);
+                } else if (event.data.html) {
+                    contentEl.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

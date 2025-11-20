@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人史 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .personal-history {
+            font-size: 16px;
+            line-height: 1.9;
+        }
+
+        .history-section {
+            margin-bottom: 32px;
+        }
+
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .section-body {
+            padding-left: 4px;
+        }
+
+        .option-line,
+        .detail-line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 8px;
+        }
+
+        .option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 126px;
+        }
+
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .circle.small {
+            width: 12px;
+            height: 12px;
+        }
+
+        .option.selected .circle::after,
+        .drink-item.selected .circle::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .option.selected,
+        .drink-item.selected {
+            font-weight: 600;
+            color: #1d72b8;
+        }
+
+        .option.selected .circle,
+        .drink-item.selected .circle {
+            border-color: #1d72b8;
+        }
+
+        .drink-item.selected .unit {
+            color: #1d72b8;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 70px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            font-size: 15px;
+            letter-spacing: 1px;
+        }
+
+        .detail-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            line-height: 1.6;
+        }
+
+        .drink-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        .drink-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 150px;
+        }
+
+        .drink-item .unit {
+            min-width: 28px;
+        }
+
+        .frequency-field {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .frequency-field .freq-prefix {
+            min-width: 32px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+            font-size: 16px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            .option,
+            .drink-item {
+                min-width: auto;
+            }
+
+            .detail-line {
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">个人史</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const categoryContent = document.getElementById('category-content');
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            categoryContent.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            categoryContent.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '个人史',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    categoryContent.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderPersonalHistory(data.data);
+                } else if (data.html) {
+                    categoryContent.innerHTML = data.html;
+                } else {
+                    categoryContent.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                categoryContent.innerHTML =
+                    '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 70) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function renderOption(label, selected) {
+            return '<span class="option ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+
+        function renderDrinkItem(label, value, unit) {
+            const selected = hasValue(value);
+            return '<span class="drink-item ' + (selected ? 'selected' : '') + '">' +
+                '<span class="circle small"></span>' +
+                '<span>' + label + '</span>' +
+                renderBlank(value, 60) +
+                '<span class="unit">' + unit + '</span>' +
+                '</span>';
+        }
+
+        function parseFrequency(value) {
+            if (!hasValue(value)) {
+                return { prefix: '', amount: '', suffix: '次/月' };
+            }
+            const text = String(value).trim();
+            const patterns = [
+                { regex: /每日|每天|每24?小时/, prefix: '每天', suffix: '次/天' },
+                { regex: /每周/, prefix: '每周', suffix: '次/周' },
+                { regex: /每月/, prefix: '每月', suffix: '次/月' }
+            ];
+            let prefix = '';
+            let suffix = '次/月';
+            let cleaned = text;
+
+            for (const pattern of patterns) {
+                if (pattern.regex.test(text)) {
+                    prefix = pattern.prefix;
+                    suffix = pattern.suffix;
+                    cleaned = cleaned.replace(pattern.regex, '');
+                    break;
+                }
+            }
+
+            const numberMatch = cleaned.match(/(\d+(?:\.\d+)?(?:[-~]\d+(?:\.\d+)?)?)/);
+            let amount = '';
+            if (numberMatch) {
+                amount = numberMatch[0];
+            } else {
+                const rest = cleaned.replace(/[次:：/／,，]/g, '').trim();
+                amount = rest;
+                if (!prefix) {
+                    suffix = rest ? '' : suffix;
+                }
+            }
+
+            return { prefix, amount, suffix };
+        }
+
+        function renderFrequencyField(freq) {
+            const prefix = freq.prefix ? '<span class="freq-prefix">' + freq.prefix + '</span>' : '';
+            const suffix = freq.suffix ? '<span class="freq-suffix">' + freq.suffix + '</span>' : '';
+            return '<span class="frequency-field">' +
+                prefix +
+                renderBlank(freq.amount, 60) +
+                suffix +
+                '</span>';
+        }
+
+        function renderSmokingSection(data = {}) {
+            const options = data['情况'] || {};
+            return '<div class="history-section">' +
+                '<div class="section-header">1. 吸烟史：</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                renderOption('1-不详', options['不详']) +
+                renderOption('2-从不吸烟', options['从不吸烟']) +
+                '</div>' +
+                '<div class="detail-line">' +
+                renderOption('3-已戒烟', options['已戒烟']) +
+                '<span class="detail-text">，既往每日吸烟' +
+                renderBlank(data['既往每日吸烟(支)']) +
+                '支，共吸烟' +
+                renderBlank(data['既往吸烟(年)']) +
+                '年。</span>' +
+                '</div>' +
+                '<div class="detail-line">' +
+                renderOption('4-目前仍吸烟', options['目前仍吸烟']) +
+                '<span class="detail-text">，每日吸烟' +
+                renderBlank(data['当前每日吸烟(支)']) +
+                '支，共吸烟' +
+                renderBlank(data['当前吸烟(年)']) +
+                '年。</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderDrinkingSection(data = {}) {
+            const options = data['情况'] || {};
+            const past = data['既往饮酒'] || {};
+            const current = data['目前饮酒'] || {};
+            const pastFrequency = parseFrequency(past['频率']);
+            const currentFrequency = parseFrequency(current['频率']);
+            return '<div class="history-section">' +
+                '<div class="section-header">2. 饮酒史：</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                renderOption('1-不详', options['不详']) +
+                renderOption('2-从不饮酒', options['从不饮酒']) +
+                '</div>' +
+                '<div class="detail-line">' +
+                renderOption('3-已戒酒', options['已戒酒']) +
+                '<span class="detail-text">，共' +
+                renderBlank(past['共几年']) +
+                '年，' +
+                renderFrequencyField(pastFrequency) +
+                '每次</span>' +
+                '<span class="drink-group">' +
+                renderDrinkItem('白酒', past['白酒(两/次)'], '两/次') +
+                renderDrinkItem('啤酒', past['啤酒(瓶/次)'], '瓶/次') +
+                renderDrinkItem('红酒', past['红酒(杯/次)'], '杯/次') +
+                '</span>' +
+                '</div>' +
+                '<div class="detail-line">' +
+                renderOption('4-仍饮酒', options['仍饮酒']) +
+                '<span class="detail-text">，共' +
+                renderBlank(current['共几年']) +
+                '年，' +
+                renderFrequencyField(currentFrequency) +
+                '每次</span>' +
+                '<span class="drink-group">' +
+                renderDrinkItem('白酒', current['白酒(两/次)'], '两/次') +
+                renderDrinkItem('啤酒', current['啤酒(瓶/次)'], '瓶/次') +
+                renderDrinkItem('红酒', current['红酒(杯/次)'], '杯/次') +
+                '</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderFertilitySection(data = {}) {
+            const options = data['情况'] || {};
+            return '<div class="history-section">' +
+                '<div class="section-header">3. 生育史（女性患者）：</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                renderOption('1-不详', options['不详']) +
+                renderOption('2-无生育史', options['无生育史']) +
+                '</div>' +
+                '<div class="detail-line">' +
+                renderOption('3-有生育史', options['有生育史']) +
+                '<span class="detail-text">，妊娠' +
+                renderBlank(data['妊娠次数']) +
+                '次，生产' +
+                renderBlank(data['生产次数']) +
+                '次</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderExerciseSection(data = {}) {
+            const options = data['情况'] || {};
+            return '<div class="history-section">' +
+                '<div class="section-header">4. 体育锻炼情况：</div>' +
+                '<div class="section-body">' +
+                '<div class="option-line">' +
+                renderOption('1-不详', options['不详']) +
+                renderOption('2-从不锻炼', options['从不锻炼']) +
+                renderOption('3-每周<3天', options['每周小于3次']) +
+                renderOption('4-每周≥3天', options['每周大于3次']) +
+                '</div>' +
+                '<div class="detail-line">' +
+                '<span class="detail-text">每次' +
+                renderBlank(data['每次时长(小时)']) +
+                '小时/次</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderPersonalHistory(content) {
+            if (!content || Object.keys(content).length === 0) {
+                categoryContent.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+            categoryContent.innerHTML = '<div class="personal-history">' +
+                renderSmokingSection(content['吸烟史']) +
+                renderDrinkingSection(content['饮酒史']) +
+                renderFertilitySection(content['生育史(女性)']) +
+                renderExerciseSection(content['体育锻炼情况']) +
+                '</div>';
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' &&
+                event.data.category === '个人史') {
+                if (event.data.data) {
+                    renderPersonalHistory(event.data.data);
+                } else if (event.data.html) {
+                    categoryContent.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

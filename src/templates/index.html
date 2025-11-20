@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天坛神内 CRF 自动抽取系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: white;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px 48px;
+            min-height: 100vh;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        label {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            min-width: 200px;
+        }
+        
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            white-space: pre-line;
+            min-height: 60px;
+        }
+        
+        .status.info {
+            background-color: #d1ecf1;
+            border-left: 4px solid #0c5460;
+        }
+        
+        .status.success {
+            background-color: #d4edda;
+            border-left: 4px solid #155724;
+        }
+        
+        .status.error {
+            background-color: #f8d7da;
+            border-left: 4px solid #721c24;
+        }
+        
+        .tabs {
+            border-bottom: 2px solid #ddd;
+            margin-bottom: 20px;
+        }
+        
+        .tab-buttons {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        
+        .tab-button {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            transition: all 0.3s;
+        }
+        
+        .tab-button:hover {
+            color: #007bff;
+            background-color: #f8f9fa;
+        }
+        
+        .tab-button.active {
+            color: #007bff;
+            border-bottom-color: #007bff;
+            font-weight: 600;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 20px;
+            min-height: 400px;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .crf-container {
+            line-height: 1.6;
+        }
+        
+        .category-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .category-title {
+            color: #007bff;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #007bff;
+        }
+        
+        .content-dict {
+            margin-left: 20px;
+        }
+        
+        .field-item {
+            margin: 8px 0;
+            padding: 8px;
+            background-color: white;
+            border-radius: 4px;
+        }
+        
+        .field-key {
+            color: #333;
+            margin-right: 10px;
+        }
+        
+        .field-value {
+            color: #666;
+        }
+        
+        .empty-value {
+            color: #999;
+            font-style: italic;
+        }
+        
+        .content-list {
+            margin-left: 20px;
+        }
+        
+        .content-list li {
+            margin: 5px 0;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background-color: #007bff;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>天坛神内 CRF 自动抽取系统</h1>
+        <p class="subtitle">选择患者查看或重新生成CRF表</p>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="patient-select">选择患者:</label>
+                <select id="patient-select">
+                    <option value="">-- 请选择患者 --</option>
+                    {% for patient in patients %}
+                    <option value="{{ patient }}">{{ patient }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button class="btn btn-primary" id="load-btn">加载CRF表</button>
+            <button class="btn btn-secondary" id="regenerate-btn">重新生成</button>
+        </div>
+        
+        <div class="status" id="status">请选择患者</div>
+        
+        <div class="tabs" id="tabs-container" style="display: none;">
+            <div class="tab-buttons" id="tab-buttons">
+                {% for category in categories %}
+                <button class="tab-button" data-tab="{{ category }}" onclick="loadCategory('{{ category }}')">{{ category }}</button>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div id="tab-contents">
+            <iframe id="category-iframe" style="width: 100%; min-height: 600px; border: none; display: none;"></iframe>
+            <div id="category-placeholder" class="loading">请选择患者或加载CRF表</div>
+        </div>
+    </div>
+    
+    <script>
+        const patientSelect = document.getElementById('patient-select');
+        const loadBtn = document.getElementById('load-btn');
+        const regenerateBtn = document.getElementById('regenerate-btn');
+        const statusDiv = document.getElementById('status');
+        const tabsContainer = document.getElementById('tabs-container');
+        const tabButtons = document.querySelectorAll('.tab-button');
+        const tabContents = document.querySelectorAll('.tab-content');
+        
+        let currentPatient = '';
+        let categoryHtmls = {};
+        
+        // 切换标签页
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const category = btn.dataset.tab;
+                
+                // 更新按钮状态
+                tabButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                // 更新内容显示
+                tabContents.forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                const targetTab = document.getElementById(`tab-${category}`);
+                if (targetTab) {
+                    targetTab.classList.add('active');
+                }
+            });
+        });
+        
+        // 加载CRF表
+        loadBtn.addEventListener('click', async () => {
+            const patient = patientSelect.value;
+            if (!patient) {
+                updateStatus('请选择患者', 'error');
+                return;
+            }
+            
+            currentPatient = patient;
+            loadBtn.disabled = true;
+            updateStatus('加载中...', 'info');
+            
+            try {
+                const response = await fetch('/api/load_crf', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ patient })
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    updateStatus(data.error, 'error');
+                } else {
+                    categoryHtmls = data.category_htmls || {};
+                    updateTabs(categoryHtmls);
+                    updateStatus(data.status || '加载成功', 'success');
+                    tabsContainer.style.display = 'block';
+                    
+                    // 默认加载第一个分类
+                    if (Object.keys(categoryHtmls).length > 0) {
+                        const firstCategory = Object.keys(categoryHtmls)[0];
+                        loadCategory(firstCategory);
+                    }
+                }
+            } catch (error) {
+                updateStatus('加载失败: ' + error.message, 'error');
+            } finally {
+                loadBtn.disabled = false;
+            }
+        });
+        
+        // 重新生成
+        regenerateBtn.addEventListener('click', () => {
+            const patient = patientSelect.value;
+            if (!patient) {
+                updateStatus('请选择患者', 'error');
+                return;
+            }
+            
+            currentPatient = patient;
+            regenerateBtn.disabled = true;
+            loadBtn.disabled = true;
+            updateStatus('开始重新生成...', 'info');
+            
+            // 使用 fetch 和 ReadableStream 来处理流式响应
+            fetch(`/api/regenerate?patient=${encodeURIComponent(patient)}`)
+                .then(response => {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    
+                    function readStream() {
+                        reader.read().then(({ done, value }) => {
+                            if (done) {
+                                regenerateBtn.disabled = false;
+                                loadBtn.disabled = false;
+                                return;
+                            }
+                            
+                            const chunk = decoder.decode(value, { stream: true });
+                            const lines = chunk.split('\n').filter(line => line.trim());
+                            
+                            lines.forEach(line => {
+                                try {
+                                    const data = JSON.parse(line);
+                                    
+                                    if (data.type === 'progress') {
+                                        const progress = ((data.completed / data.total) * 100).toFixed(1);
+                                        updateStatus(
+                                            `处理中: ${data.category} (图片 ${data.image_num})\n` +
+                                            `进度: ${data.completed}/${data.total} (${progress}%)`,
+                                            'info'
+                                        );
+                                    } else if (data.type === 'category_complete') {
+                                        categoryHtmls = data.category_htmls || {};
+                                        updateTabs(categoryHtmls);
+                                        updateStatus(
+                                            `已完成分类: ${data.category}\n` +
+                                            `进度: ${data.completed_categories}/${data.total_categories}`,
+                                            'success'
+                                        );
+                                    } else if (data.type === 'update_category') {
+                                        // 更新特定分类的iframe内容
+                                        const iframe = document.getElementById('category-iframe');
+                                        if (iframe.style.display !== 'none' && iframe.contentWindow) {
+                                            const currentCategory = document.querySelector('.tab-button.active')?.dataset.tab;
+                                            if (currentCategory === data.category) {
+                                                iframe.contentWindow.postMessage({
+                                                    type: 'updateCategory',
+                                                    category: data.category,
+                                                    html: data.html
+                                                }, '*');
+                                            }
+                                        }
+                                    } else if (data.type === 'complete') {
+                                        categoryHtmls = data.category_htmls || {};
+                                        updateTabs(categoryHtmls);
+                                        updateStatus(data.status || '重新生成完成！', 'success');
+                                        regenerateBtn.disabled = false;
+                                        loadBtn.disabled = false;
+                                        
+                                        // 确保当前分类已加载
+                                        const currentCategory = document.querySelector('.tab-button.active')?.dataset.tab;
+                                        if (currentCategory) {
+                                            loadCategory(currentCategory);
+                                        } else if (Object.keys(categoryHtmls).length > 0) {
+                                            const firstCategory = Object.keys(categoryHtmls)[0];
+                                            loadCategory(firstCategory);
+                                        }
+                                    } else if (data.type === 'error') {
+                                        updateStatus(data.error || '生成失败', 'error');
+                                        regenerateBtn.disabled = false;
+                                        loadBtn.disabled = false;
+                                    }
+                                } catch (error) {
+                                    console.error('解析消息失败:', error);
+                                }
+                            });
+                            
+                            readStream();
+                        });
+                    }
+                    
+                    readStream();
+                })
+                .catch(error => {
+                    updateStatus('连接错误，请重试: ' + error.message, 'error');
+                    regenerateBtn.disabled = false;
+                    loadBtn.disabled = false;
+                });
+        });
+        
+        // 更新状态
+        function updateStatus(message, type = 'info') {
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + type;
+        }
+        
+        // 分类名称到英文文件名的映射
+        const categoryNameMap = {
+            "填表日期及填表人": "form_date_and_filler",
+            "一般信息": "general_info",
+            "人口学特征": "demographics",
+            "个人史": "personal_history",
+            "既往史": "past_history",
+            "目前口服用药情况": "current_medication",
+            "家族史": "family_history",
+            "本次发病临床表现": "current_onset_symptoms",
+            "实验室检查": "laboratory_tests",
+            "辅助检查": "auxiliary_examinations",
+            "治疗后(出院前)复查": "post_treatment_review",
+            "诊断": "diagnosis",
+            "治疗": "treatment"
+        };
+        
+        // 加载分类页面
+        function loadCategory(category) {
+            const patient = patientSelect.value;
+            if (!patient) {
+                updateStatus('请先选择患者', 'error');
+                return;
+            }
+            
+            // 更新标签按钮状态
+            tabButtons.forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.tab === category) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // 显示iframe并加载分类页面（使用英文文件名）
+            const iframe = document.getElementById('category-iframe');
+            const placeholder = document.getElementById('category-placeholder');
+            const templateName = categoryNameMap[category] || category;
+            
+            iframe.style.display = 'block';
+            placeholder.style.display = 'none';
+            iframe.src = `/category/${encodeURIComponent(templateName)}?patient=${encodeURIComponent(patient)}`;
+        }
+        
+        // 更新标签页内容（用于流式更新）
+        function updateTabs(htmls) {
+            // 如果当前有显示的iframe，发送更新消息
+            const iframe = document.getElementById('category-iframe');
+            if (iframe.style.display !== 'none' && iframe.contentWindow) {
+                const currentCategory = document.querySelector('.tab-button.active')?.dataset.tab;
+                if (currentCategory && htmls[currentCategory]) {
+                    iframe.contentWindow.postMessage({
+                        type: 'updateCategory',
+                        category: currentCategory,
+                        html: htmls[currentCategory]
+                    }, '*');
+                }
+            }
+        }
+        
+        // 患者选择变化时自动加载
+        patientSelect.addEventListener('change', () => {
+            if (patientSelect.value) {
+                loadBtn.click();
+            }
+        });
+    </script>
+</body>
+</html>

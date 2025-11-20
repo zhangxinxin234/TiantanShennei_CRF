@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>治疗 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: white;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+        
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+        
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .category-content {
+            min-height: 200px;
+        }
+        
+        .section {
+            margin-bottom: 32px;
+        }
+        
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+        
+        .subsection-title {
+            font-weight: 600;
+            margin: 12px 0 6px;
+        }
+        
+        .lab-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #222;
+            margin-bottom: 18px;
+        }
+        
+        .lab-table td,
+        .lab-table th {
+            border: 1px solid #222;
+            padding: 10px 12px;
+            vertical-align: middle;
+            text-align: left;
+        }
+        
+        .label-cell {
+            font-weight: 600;
+            width: 200px;
+        }
+        
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .circle.selected::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+        
+        .flag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+        }
+        
+        .flag.flag-selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+        
+        .blank {
+            display: inline-flex;
+            min-width: 140px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+            margin: 0 4px;
+        }
+        
+        .value-selected .blank {
+            border-bottom-color: #1d72b8;
+        }
+        
+        .info-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 16px;
+        }
+        
+        .drug-table {
+            width: 100%;
+            border: 1.5px solid #222;
+            border-collapse: collapse;
+            margin-bottom: 18px;
+        }
+        
+        .drug-table th,
+        .drug-table td {
+            border: 1px solid #222;
+            padding: 10px 8px;
+            vertical-align: middle;
+            text-align: center;
+        }
+        
+        .drug-table th {
+            background: #f7f9fc;
+            font-weight: 600;
+        }
+        
+        .drug-table td {
+            min-height: 60px;
+        }
+        
+        .drug-table .text-left {
+            text-align: left;
+        }
+        
+        .drug-table .vertical-cell {
+            min-width: 100px;
+        }
+        
+        .value-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+        }
+        
+        .value-option .blank {
+            min-width: 100px;
+        }
+        
+        .value-option .circle {
+            margin-right: 2px;
+        }
+        
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">治疗</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+        
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        
+        if (patient) {
+            document.getElementById('patient-info').textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            document.getElementById('category-content').innerHTML = 
+                '<div class="no-data">请选择患者</div>';
+        }
+        
+        function loadCategoryData() {
+            const contentEl = document.getElementById('category-content');
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '治疗',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderTreatment(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+        
+        function escapeHtml(value) {
+            if (value === undefined || value === null) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+        
+        function renderBlank(value, width = 140) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width:' + width + 'px;">' + display + '</span>';
+        }
+        
+        function renderDateBlanks(value) {
+            if (!hasValue(value)) {
+                return renderBlank('', 50) + '年 ' + renderBlank('', 30) + '月 ' + renderBlank('', 30) + '日';
+            }
+            const parts = String(value).split(/[-/\.]/);
+            return renderBlank(parts[0] || '', 50) + '年 ' +
+                renderBlank(parts[1] || '', 30) + '月 ' +
+                renderBlank(parts[2] || '', 30) + '日';
+        }
+        
+        function renderFlag(label, selected) {
+            const cls = selected ? 'flag flag-selected' : 'flag';
+            return '<span class="' + cls + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+        
+        function renderFlagGroup(obj = {}, exclude = []) {
+            return Object.entries(obj)
+                .filter(([key, value]) => !exclude.includes(key) && typeof value === 'boolean')
+                .map(([key, value]) => renderFlag(key, value))
+                .join('');
+        }
+        
+        function makeRow(label, content) {
+            return '<tr><td class="label-cell">' + label + '</td><td>' + content + '</td></tr>';
+        }
+        
+        function createTable(rows) {
+            if (!rows.length) return '';
+            return '<table class="lab-table">' + rows.join('') + '</table>';
+        }
+        
+        function renderDrugListBlock(title, block = {}, options = {}) {
+            if (!block || Object.keys(block).length === 0) return '';
+            const entries = block['用药列表'] || [];
+            let html = '<div class="subsection-title">' + title + '</div>';
+            if (hasValue(block['药物代码'])) {
+                html += '<div class="info-text">药物代码：' + escapeHtml(block['药物代码']) + '</div>';
+            }
+            if (!entries.length) {
+                html += '<div class="info-text">未提供用药记录</div>';
+                return html;
+            }
+            html += renderDrugTable(entries, options);
+            return html;
+        }
+        
+        function renderDrugTable(entries = [], options = {}) {
+            const headers = [
+                '药物序号',
+                '开始日期',
+                '目标剂量/日',
+                '停药日期',
+                '不良反应',
+                '停药原因'
+            ];
+            const rows = entries.map((entry, idx) => renderDrugRow(entry || {}, idx));
+            return '<table class="drug-table">' +
+                '<tr>' + headers.map(text => '<th>' + text + '</th>').join('') + '</tr>' +
+                rows.join('') +
+                '</table>';
+        }
+        
+        function renderDrugRow(item = {}, index) {
+            const taper = item['序贯减量'] || {};
+            const stop = item['停药日期'] || {};
+            const stopDate = typeof stop['是'] === 'object' ? stop['是']['日期'] : (typeof stop['是'] === 'string' ? stop['是'] : '');
+            const stopYesSelected = typeof stop['是'] === 'object' ? hasValue(stopDate) : !!stop['是'];
+            const reaction = renderReactionBlock(item['不良反应']);
+            const reason = renderFlagGroup(item['停药原因'] || {});
+            return '<tr>' +
+                '<td class="vertical-cell">' + renderBlank(item['药物代码'] || item['药物'] || '', 100) + '</td>' +
+                '<td>' + renderDateBlanks(item['开始日期']) + '</td>' +
+                '<td>' +
+                    renderFlag('1-mg', item['剂量单位'] === 'mg') +
+                    renderFlag('2-g', item['剂量单位'] === 'g') +
+                    '<div>目标剂量：' + renderBlank(item['剂量/日(mg 或 g)'], 120) + '</div>' +
+                '</td>' +
+                '<td>' +
+                    renderFlag('否', stop['否']) +
+                    renderFlag('是', stopYesSelected) +
+                    '<div>日期：' + renderDateBlanks(stopDate) + '</div>' +
+                '</td>' +
+                '<td class="text-left">' +
+                    reaction +
+                '</td>' +
+                '<td class="text-left">' +
+                    (reason || '<span>未提供</span>') +
+                '</td>' +
+                '</tr>';
+        }
+        
+        function renderReactionBlock(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '<span>未提供</span>';
+            const extras = ['严重感染(部位)', '其他'];
+            let content = renderFlagGroup(data, extras);
+            if (hasValue(data['严重感染(部位)'])) {
+                content += '<div class="info-text">严重感染(部位)：' + renderBlank(data['严重感染(部位)'], 180) + '</div>';
+            }
+            if (hasValue(data['其他'])) {
+                content += '<div class="info-text">其他：' + renderBlank(data['其他'], 180) + '</div>';
+            }
+            if (!content) content = '<span>未提供</span>';
+            return content;
+        }
+        
+        function renderBasicTable(title, data = {}, rows = []) {
+            if (!data || Object.keys(data).length === 0) return '';
+            return '<div class="subsection-title">' + title + '</div>' + createTable(rows);
+        }
+        
+        function renderExchange(title, data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('开始日期', renderDateBlanks(data['开始日期'])));
+            if (data['置换次数'] !== undefined) {
+                rows.push(makeRow('置换次数', renderBlank(data['置换次数'], 120)));
+            }
+            if (data['共约ml'] !== undefined) {
+                rows.push(makeRow('共约ml', renderBlank(data['共约ml'], 120)));
+            }
+            if (data['治疗次数'] !== undefined) {
+                rows.push(makeRow('治疗次数', renderBlank(data['治疗次数'], 120)));
+            }
+            return '<div class="subsection-title">' + title + '</div>' + createTable(rows);
+        }
+        
+        function renderAntiviralBlock(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            return createTable([
+                makeRow('抗病毒用药', renderFlagGroup(data, ['其他']) +
+                    '<span class="info-text">其他：' + renderBlank(data['其他'], 200) + '</span>')
+            ]);
+        }
+        
+        function renderNeuroRepairBlock(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            return createTable([
+                makeRow('神经修复治疗', renderFlagGroup(data, ['其他']) +
+                    '<span class="info-text">其他：' + renderBlank(data['其他'], 200) + '</span>')
+            ]);
+        }
+        
+        function renderPostAcuteOthers(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            let html = '';
+            if (data['抗病毒']) {
+                html += '<div class="subsection-title">抗病毒</div>' + renderAntiviralBlock(data['抗病毒']);
+            }
+            if (hasValue(data['其他自身免疫性疾病的合并用药'])) {
+                html += createTable([
+                    makeRow('其他自身免疫性疾病的合并用药', renderBlank(data['其他自身免疫性疾病的合并用药'], 300))
+                ]);
+            }
+            if (data['神经修复治疗']) {
+                html += '<div class="subsection-title">神经修复治疗</div>' + renderNeuroRepairBlock(data['神经修复治疗']);
+            }
+            return html;
+        }
+        
+        function renderTreatment(data) {
+            const treatment = data['治疗'] || data || {};
+            if (!treatment || Object.keys(treatment).length === 0) {
+                document.getElementById('category-content').innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+            
+            const sections = [];
+            const acute = treatment['急性期治疗'] || {};
+            let acuteHtml = '';
+            if (acute['免疫相关药物治疗']) {
+                const immune = acute['免疫相关药物治疗'];
+                acuteHtml += '<div class="subsection-title">免疫相关药物治疗</div>' +
+                    renderFlag('无', immune['无']) +
+                    renderFlag('有', !!immune['有']);
+                if (immune['有']) {
+                    acuteHtml += renderDrugListBlock('用药列表', immune['有']);
+                }
+            }
+            if (acute['血浆置换']) {
+                acuteHtml += renderExchange('血浆置换', acute['血浆置换']);
+            }
+            if (acute['血液吸附']) {
+                acuteHtml += renderExchange('血液吸附', acute['血液吸附']);
+            }
+            if (acute['急性期其他治疗']) {
+                acuteHtml += renderPostAcuteOthers(acute['急性期其他治疗']);
+            }
+            if (hasValue(acute['症状好转出现至免疫治疗几天以后'])) {
+                acuteHtml += createTable([
+                    makeRow('症状好转出现至免疫治疗几天以后', renderBlank(acute['症状好转出现至免疫治疗几天以后'], 200))
+                ]);
+            }
+            if (acuteHtml) {
+                sections.push('<div class="section"><div class="section-header">一、急性期治疗</div>' + acuteHtml + '</div>');
+            }
+            
+            const remission = treatment['缓解期免疫治疗'] || {};
+            let remissionHtml = '';
+            if (remission['用药列表']) {
+                remissionHtml += renderDrugListBlock('缓解期用药列表', remission);
+            }
+            if (remission['缓解期免疫治疗']) {
+                remissionHtml += renderDrugListBlock('补充记录', remission['缓解期免疫治疗']);
+            }
+            if (remissionHtml) {
+                sections.push('<div class="section"><div class="section-header">二、缓解期免疫治疗</div>' + remissionHtml + '</div>');
+            }
+            
+            const acuteExtra = treatment['急性期治疗-免疫相关药物治疗'] || {};
+            if (acuteExtra['急性期治疗']) {
+                const extra = acuteExtra['急性期治疗']['免疫相关药物治疗'];
+                if (extra) {
+                    sections.push('<div class="section"><div class="section-header">三、急性期治疗补充记录</div>' +
+                        renderFlag('无', extra['无']) +
+                        renderFlag('有', !!extra['有']) +
+                        (extra['有'] ? renderDrugListBlock('用药列表', extra['有']) : '') +
+                        '</div>');
+                }
+            }
+            
+            if (!sections.length) {
+                document.getElementById('category-content').innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+            document.getElementById('category-content').innerHTML = '<div class="treatment-form">' + sections.join('') + '</div>';
+        }
+        
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '治疗') {
+                if (event.data.data) {
+                    renderTreatment(event.data.data);
+                } else if (event.data.html) {
+                    document.getElementById('category-content').innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

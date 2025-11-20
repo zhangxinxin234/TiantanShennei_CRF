@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>治疗后(出院前)复查 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: white;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+        
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+        
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .category-content {
+            min-height: 200px;
+        }
+        
+        .section {
+            margin-bottom: 32px;
+        }
+        
+        .section-header {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+        
+        .subsection-title {
+            font-weight: 600;
+            margin: 10px 0 6px;
+        }
+        
+        .lab-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #222;
+            margin-bottom: 18px;
+        }
+        
+        .lab-table td,
+        .lab-table th {
+            border: 1px solid #222;
+            padding: 10px 12px;
+            text-align: left;
+            vertical-align: middle;
+        }
+        
+        .lab-table th {
+            background: #f6f8fb;
+            font-weight: 600;
+        }
+        
+        .label-cell {
+            font-weight: 600;
+            width: 200px;
+        }
+        
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .circle.selected::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+        
+        .flag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+        }
+        
+        .flag.flag-selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+        
+        .blank {
+            display: inline-flex;
+            min-width: 120px;
+            padding: 2px 4px;
+            border-bottom: 1.5px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+            margin: 0 4px;
+        }
+        
+        .value-selected .blank {
+            border-bottom-color: #1d72b8;
+        }
+        
+        .info-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 16px;
+        }
+        
+        .value-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+        }
+        
+        .value-option .blank {
+            min-width: 160px;
+        }
+        
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">治疗后(出院前)复查</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+        
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        
+        if (patient) {
+            document.getElementById('patient-info').textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            document.getElementById('category-content').innerHTML = 
+                '<div class="no-data">请选择患者</div>';
+        }
+        
+        function loadCategoryData() {
+            const contentEl = document.getElementById('category-content');
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '治疗后(出院前)复查',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderReview(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+        
+        function escapeHtml(value) {
+            if (value === undefined || value === null) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+        
+        function renderBlank(value, width = 120) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width:' + width + 'px;">' + display + '</span>';
+        }
+        
+        function renderDateBlanks(value) {
+            if (!hasValue(value)) {
+                return renderBlank('', 50) + '年 ' + renderBlank('', 30) + '月 ' + renderBlank('', 30) + '日';
+            }
+            const parts = String(value).split(/[-/\.]/);
+            return renderBlank(parts[0] || '', 50) + '年 ' +
+                renderBlank(parts[1] || '', 30) + '月 ' +
+                renderBlank(parts[2] || '', 30) + '日';
+        }
+        
+        function renderFlag(label, selected) {
+            const cls = selected ? 'flag flag-selected' : 'flag';
+            return '<span class="' + cls + '">' +
+                '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                '<span>' + label + '</span>' +
+                '</span>';
+        }
+        
+        function renderFlagGroup(obj = {}, exclude = []) {
+            return Object.entries(obj)
+                .filter(([key, value]) => !exclude.includes(key) && typeof value === 'boolean')
+                .map(([key, value]) => renderFlag(key, value))
+                .join('');
+        }
+        
+        function makeRow(label, content) {
+            return '<tr><td class="label-cell">' + label + '</td><td colspan="5">' + content + '</td></tr>';
+        }
+        
+        function createTable(rows) {
+            if (!rows.length) return '';
+            return '<table class="lab-table">' + rows.join('') + '</table>';
+        }
+        
+        function renderMRISection(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const rows = [];
+            rows.push(makeRow('检查日期', renderDateBlanks(data['检查日期'])));
+            const mriNo = data['MRI号'] || {};
+            const hosp = mriNo['本院'] || {};
+            rows.push(makeRow('MRI号/地点',
+                '<div>' + renderFlag('本院', hosp['选择']) + 'MRI号：' + renderBlank(hosp['MRI号'], 180) + '</div>' +
+                '<div>' + renderFlag('外院', mriNo['外院']) + '</div>'
+            ));
+            rows.push(makeRow('MRI序列', renderFlagGroup(data['MRI序列'] || {})));
+            const lesion = data['是否有病灶'] || {};
+            const lesionPos = lesion['病灶位置'] || {};
+            rows.push(makeRow('是否有病灶',
+                renderFlag('有', lesion['有']) +
+                renderFlag('无', lesion['无']) +
+                '<div style="margin-top:6px;">病灶位置：' +
+                renderFlagGroup(lesionPos, ['其他']) +
+                '<span class="info-text">其他：' + renderBlank(lesionPos['其他'], 220) + '</span>' +
+                '</div>'
+            ));
+            rows.push(makeRow('是否有强化', renderFlag('无强化', data['是否有强化'] ? data['是否有强化']['无强化'] : false) +
+                renderFlag('有强化', data['是否有强化'] ? data['是否有强化']['有强化'] : false)));
+            const change = data['与发病前MR是否有变化'] || {};
+            rows.push(makeRow('与发病前MR是否有变化', renderFlag('否', change['否']) + renderFlag('是', change['是'])));
+            return '<div class="section">' +
+                '<div class="section-header">头MRI</div>' +
+                createTable(rows) +
+                '</div>';
+        }
+        
+        function renderCSFSection(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '';
+            const cellRatio = data['细胞比例'] || {};
+            const auto = data['自免脑抗体（如有滴度）'] || {};
+            const rows = [];
+            rows.push(makeRow('复查日期', renderDateBlanks(data['复查日期'])));
+            rows.push(makeRow('检查时机', renderFlag('急性期(≤3个月)', data['检查时机'] ? data['检查时机']['急性期(≤3个月)'] : false) +
+                renderFlag('缓解期(>3个月)', data['检查时机'] ? data['检查时机']['缓解期(>3个月)'] : false)));
+            rows.push(makeRow('压力(mmH2O)', renderBlank(data['压力(mmH2O)'], 140)));
+            rows.push(makeRow('细胞总数(个/ul)', renderBlank(data['细胞总数(个/ul)'], 140)));
+            rows.push(makeRow('WBC数(个/ul)', renderBlank(data['WBC数(个/ul)'], 140)));
+            rows.push(makeRow('细胞比例', '单核：' + renderBlank(cellRatio['单核(%)'], 80) +
+                ' 多核：' + renderBlank(cellRatio['多核(%)'], 80)));
+            rows.push(makeRow('脑脊液蛋白(mg/ml)', renderBlank(data['脑脊液蛋白(mg/ml)'], 120)));
+            rows.push(makeRow('脑脊液氯(mmol/L)', renderBlank(data['脑脊液氯(mmol/L)'], 120)));
+            rows.push(makeRow('脑脊液糖(mmol/L)', renderBlank(data['脑脊液糖(mmol/L)'], 120)));
+            rows.push(makeRow('同期血糖(mmol/L)', renderBlank(data['同期血糖(mmol/L)'], 120)));
+            rows.push(makeRow('24h IgG合成率', renderBlank(data['24h IgG合成率'], 120)));
+            rows.push(makeRow('CSF-ALB(mg/ml)', renderBlank(data['CSF-ALB(mg/ml)'], 120)));
+            rows.push(makeRow('S-ALB(mg/ml)', renderBlank(data['S-ALB(mg/ml)'], 120)));
+            rows.push(makeRow('CSF-IgG(mg/ml)', renderBlank(data['CSF-IgG(mg/ml)'], 120)));
+            rows.push(makeRow('S-IgG(mg/ml)', renderBlank(data['S-IgG(mg/ml)'], 120)));
+            rows.push(makeRow('CSF特异性OB', renderFlagGroup(data['CSF特异性OB'] || {})));
+            rows.push(makeRow('自免脑抗体（血清）', renderAutoAntibody(auto['血清'])));
+            rows.push(makeRow('自免脑抗体（脑脊液）', renderAutoAntibody(auto['脑脊液'])));
+            return '<div class="section">' +
+                '<div class="section-header">复查腰穿和自身抗体</div>' +
+                createTable(rows) +
+                '</div>';
+        }
+        
+        function renderAutoAntibody(data = {}) {
+            if (!data || Object.keys(data).length === 0) return '<span>未提供</span>';
+            const method = data['方法'] || {};
+            const tba = method['TBA'] || {};
+            return '<div>' +
+                '<div class="info-text">阳性抗体：' + renderBlank(data['阳性抗体'], 200) + '</div>' +
+                '<div class="info-text">滴度：' + renderBlank(data['滴度'], 180) + '</div>' +
+                '<div class="info-text">检测公司：' + renderBlank(data['检测公司'], 200) + '</div>' +
+                '<div class="info-text">方法：' +
+                renderFlag('不详', method['不详']) +
+                renderFlag('ELISA', method['ELISA']) +
+                renderFlag('CBA', method['CBA']) +
+                renderFlag('TBA', tba['选择']) +
+                (tba['选择'] ? '<span>部位：' + renderBlank(tba['部位'], 160) + '</span>' : '') +
+                '</div>' +
+                '</div>';
+        }
+        
+        function renderReview(data) {
+            const review = data['治疗后(出院前)复查'] || data || {};
+            if (!review || Object.keys(review).length === 0) {
+                document.getElementById('category-content').innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+            
+            const sections = [];
+            if (review['头MRI']) {
+                sections.push(renderMRISection(review['头MRI']));
+            }
+            if (review['复查腰穿和自身抗体']) {
+                sections.push(renderCSFSection(review['复查腰穿和自身抗体']));
+            }
+            
+            document.getElementById('category-content').innerHTML = sections.length ?
+                sections.join('') :
+                '<div class="no-data">该分类暂无数据</div>';
+        }
+        
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '治疗后(出院前)复查') {
+                if (event.data.data) {
+                    renderReview(event.data.data);
+                } else if (event.data.html) {
+                    document.getElementById('category-content').innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

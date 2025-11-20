@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>家族史 - CRF表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 0;
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 32px 48px;
+            min-height: 100vh;
+        }
+
+        .category-header {
+            border-bottom: 3px solid #1d72b8;
+            padding-bottom: 14px;
+            margin-bottom: 24px;
+        }
+
+        .category-title {
+            color: #1d72b8;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .patient-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .category-content {
+            min-height: 200px;
+        }
+
+        .family-form {
+            font-size: 15px;
+            line-height: 1.8;
+        }
+
+        .family-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #222;
+        }
+
+        .family-table th,
+        .family-table td {
+            border: 1px solid #222;
+            padding: 12px 10px;
+            text-align: center;
+        }
+
+        .family-table th:first-child,
+        .family-table td:first-child {
+            text-align: left;
+            padding-left: 18px;
+            width: 220px;
+        }
+
+        .table-header {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .member-options {
+            margin-top: 6px;
+            font-weight: 400;
+            font-size: 14px;
+        }
+
+        .condition-name {
+            font-weight: 500;
+        }
+
+        .cell-body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cell-body.selected {
+            color: #1d72b8;
+            font-weight: 600;
+        }
+
+        .cell-body.selected .status-line {
+            color: #1d72b8;
+        }
+
+        .cell-body.selected .blank {
+            border-color: #1d72b8;
+        }
+
+        .status-line {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+        }
+
+        .circle {
+            width: 14px;
+            height: 14px;
+            border: 1.6px solid #222;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .circle.selected::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: #1d72b8;
+        }
+
+        .blank {
+            display: inline-flex;
+            min-width: 120px;
+            padding: 2px 4px;
+            border-bottom: 1.3px solid #111;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .no-data,
+        .loading {
+            text-align: center;
+            padding: 60px 0;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="category-header">
+            <h1 class="category-title">家族史</h1>
+            <div class="patient-info" id="patient-info">患者: 加载中...</div>
+        </div>
+
+        <div class="category-content" id="category-content">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const familyMembers = [
+            { key: '父', label: '父' },
+            { key: '母', label: '母' },
+            { key: '兄弟姐妹', label: '兄弟姐妹' },
+            { key: '子女', label: '子女' }
+        ];
+
+        const conditions = [
+            { key: '过敏性疾病', label: '1-过敏性疾病', hasDescription: true },
+            { key: '重症肌无力', label: '2-重症肌无力' },
+            { key: '格林巴利综合征', label: '3-格林巴利综合征' },
+            { key: '皮肌炎_多发性肌炎', label: '4-皮肌炎/多发性肌炎' },
+            { key: '干燥综合征', label: '5-干燥综合征' },
+            { key: '类风湿性关节炎', label: '6-类风湿性关节炎' },
+            { key: '白塞病', label: '7-白塞病' },
+            { key: '系统性红斑狼疮', label: '8-系统性红斑狼疮' },
+            { key: 'Graves病', label: '9-Graves病' },
+            { key: '桥本甲状腺炎', label: '10-桥本甲状腺炎' },
+            { key: '黏膜病', label: '11-黏膜病' },
+            { key: '其他', label: '12-其他（请写出）', hasDescription: true }
+        ];
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const patient = urlParams.get('patient');
+        const patientInfoEl = document.getElementById('patient-info');
+        const contentEl = document.getElementById('category-content');
+
+        if (patient) {
+            patientInfoEl.textContent = '患者: ' + patient;
+            loadCategoryData();
+        } else {
+            contentEl.innerHTML = '<div class="no-data">请选择患者</div>';
+        }
+
+        function loadCategoryData() {
+            contentEl.innerHTML = '<div class="loading">加载中...</div>';
+            fetch('/api/category_data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    patient: patient,
+                    category: '家族史',
+                    return_raw: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    contentEl.innerHTML = '<div class="no-data">' + data.error + '</div>';
+                } else if (data.data) {
+                    renderFamilyHistory(data.data);
+                } else if (data.html) {
+                    contentEl.innerHTML = data.html;
+                } else {
+                    contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                }
+            })
+            .catch(error => {
+                contentEl.innerHTML = '<div class="no-data">加载失败: ' + error.message + '</div>';
+            });
+        }
+
+        function escapeHtml(value) {
+            if (value === undefined || value === null) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function hasValue(value) {
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        }
+
+        function renderBlank(value, width = 120) {
+            const display = hasValue(value) ? escapeHtml(value) : '&nbsp;';
+            return '<span class="blank" style="min-width: ' + width + 'px;">' + display + '</span>';
+        }
+
+        function renderHeaderRow() {
+            const memberHeaders = familyMembers.map(member =>
+                '<th class="table-header">' +
+                    '<div>' + member.label + '</div>' +
+                    '<div class="member-options">○1-无&nbsp;&nbsp;○2-有</div>' +
+                '</th>'
+            ).join('');
+            return '<tr><th></th>' + memberHeaders + '</tr>';
+        }
+
+        function renderConditionRow(condition, memberDataMap) {
+            const cells = familyMembers.map(member => {
+                const data = memberDataMap[member.key] || {};
+                let selected = false;
+                let descriptionHtml = '';
+
+                if (condition.hasDescription) {
+                    const value = data[condition.key] || {};
+                    selected = !!value['是否有'];
+                    descriptionHtml = renderBlank(value['描述'] || '', 140);
+                } else {
+                    selected = !!data[condition.key];
+                }
+
+                const statusText = selected ? '有' : '无';
+                const bodyClass = selected ? 'cell-body selected' : 'cell-body';
+                return '<td>' +
+                    '<div class="' + bodyClass + '">' +
+                    '<span class="status-line">' +
+                    '<span class="circle ' + (selected ? 'selected' : '') + '"></span>' +
+                    '<span>' + statusText + '</span>' +
+                    '</span>' +
+                    (condition.hasDescription ? descriptionHtml : '') +
+                    '</div>' +
+                    '</td>';
+            }).join('');
+
+            return '<tr>' +
+                '<td class="condition-name">' + condition.label + '</td>' +
+                cells +
+                '</tr>';
+        }
+
+        function renderFamilyHistory(content) {
+            if (!content || Object.keys(content).length === 0) {
+                contentEl.innerHTML = '<div class="no-data">该分类暂无数据</div>';
+                return;
+            }
+
+            const rows = conditions.map(condition =>
+                renderConditionRow(condition, content)
+            ).join('');
+
+            const tableHtml = '<div class="family-form">' +
+                '<table class="family-table">' +
+                renderHeaderRow() +
+                rows +
+                '</table>' +
+                '</div>';
+
+            contentEl.innerHTML = tableHtml;
+        }
+
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'updateCategory' && event.data.category === '家族史') {
+                if (event.data.data) {
+                    renderFamilyHistory(event.data.data);
+                } else if (event.data.html) {
+                    contentEl.innerHTML = event.data.html;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
